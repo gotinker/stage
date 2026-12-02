@@ -1,0 +1,1574 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Google Knowledge Catalog: Context Engineering Architecture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reset.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css" />
+  <style>
+    :root {
+      --bg-viewport: #05070c;
+      --bg-slide: #0b101b;
+      --bg-card: #121928;
+      --bg-card-elevated: #172033;
+      --border-subtle: rgba(148, 163, 184, 0.16);
+      --border-strong: rgba(148, 163, 184, 0.3);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --g-blue: #4c8df6;
+      --g-blue-dim: rgba(76, 141, 246, 0.14);
+      --g-green: #34d399;
+      --g-green-dim: rgba(52, 211, 153, 0.13);
+      --g-amber: #fbbf24;
+      --g-amber-dim: rgba(251, 191, 36, 0.13);
+      --g-purple: #a78bfa;
+      --g-purple-dim: rgba(167, 139, 250, 0.14);
+      --g-red: #f87171;
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "SF Mono", Menlo, Monaco, Consolas, monospace;
+    }
+
+    html, body {
+      background: var(--bg-viewport);
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .reveal {
+      font-family: var(--font-sans);
+      color: var(--text-primary);
+      font-size: 16px;
+    }
+
+    .reveal .slides section {
+      width: 1280px;
+      height: 720px;
+      padding: 0;
+      text-align: left;
+    }
+
+    .slide-frame {
+      position: relative;
+      width: 1280px;
+      height: 720px;
+      box-sizing: border-box;
+      padding: 34px 48px 28px;
+      background:
+        radial-gradient(900px 420px at 85% -10%, rgba(76, 141, 246, 0.12), transparent 65%),
+        radial-gradient(640px 360px at 10% 105%, rgba(52, 211, 153, 0.07), transparent 65%),
+        var(--bg-slide);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+    }
+
+    /* Subtle top Google 4-color hairline */
+    .accent-hairline {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      display: grid;
+      grid-template-columns: 3fr 1.6fr 1.4fr 2fr;
+    }
+    .accent-hairline span:nth-child(1) { background: #4285f4; }
+    .accent-hairline span:nth-child(2) { background: #ea4335; }
+    .accent-hairline span:nth-child(3) { background: #fbbc04; }
+    .accent-hairline span:nth-child(4) { background: #34a853; }
+
+    /* Header */
+    .slide-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 24px;
+      margin-bottom: 10px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--g-blue);
+      margin-bottom: 6px;
+    }
+
+    .slide-title {
+      font-size: 34px;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      color: var(--text-primary);
+      margin: 0;
+    }
+
+    .slide-subtitle {
+      font-size: 15px;
+      font-weight: 400;
+      color: var(--text-secondary);
+      margin: 6px 0 0;
+      line-height: 1.35;
+    }
+
+    .slide-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+
+    /* Diagram stage */
+    .visual-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      margin: 4px 0 12px;
+    }
+
+    .diagram-svg {
+      width: 100%;
+      height: 100%;
+      max-height: 445px;
+      display: block;
+    }
+
+    /* Bottom takeaway rail */
+    .keynote-rail {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .rail-item {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .rail-kicker {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--g-blue);
+    }
+
+    .rail-kicker.green { color: var(--g-green); }
+    .rail-kicker.purple { color: var(--g-purple); }
+    .rail-kicker.amber { color: var(--g-amber); }
+
+    .rail-copy {
+      font-size: 13.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .rail-copy strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    /* Inline code token */
+    .tok {
+      font-family: var(--font-mono);
+      font-size: 0.88em;
+      color: #cbd5e1;
+      background: rgba(148, 163, 184, 0.14);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    /* Slide 3 Split Assessment Layout */
+    .verdict-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 22px;
+      min-height: 0;
+      margin: 6px 0 14px;
+    }
+
+    .verdict-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      padding: 20px 24px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .verdict-panel.wins {
+      border-color: rgba(52, 211, 153, 0.32);
+      background: linear-gradient(180deg, rgba(52, 211, 153, 0.06) 0%, var(--bg-card) 38%);
+    }
+
+    .verdict-panel.bounds {
+      border-color: rgba(251, 191, 36, 0.32);
+      background: linear-gradient(180deg, rgba(251, 191, 36, 0.06) 0%, var(--bg-card) 38%);
+    }
+
+    .panel-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .panel-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .status-dot.green {
+      background: var(--g-green);
+      box-shadow: 0 0 12px rgba(52, 211, 153, 0.7);
+    }
+    .status-dot.amber {
+      background: var(--g-amber);
+      box-shadow: 0 0 12px rgba(251, 191, 36, 0.7);
+    }
+
+    .panel-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      padding: 4px 9px;
+      border-radius: 999px;
+    }
+    .panel-tag.green {
+      color: var(--g-green);
+      background: var(--g-green-dim);
+    }
+    .panel-tag.amber {
+      color: var(--g-amber);
+      background: var(--g-amber-dim);
+    }
+
+    .signal-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      flex: 1;
+      justify-content: center;
+    }
+
+    .signal-row {
+      display: grid;
+      grid-template-columns: 28px 1fr;
+      gap: 12px;
+      align-items: start;
+    }
+
+    .signal-num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .signal-num.green {
+      background: var(--g-green-dim);
+      color: var(--g-green);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+
+    .signal-num.amber {
+      background: var(--g-amber-dim);
+      color: var(--g-amber);
+      border: 1px solid rgba(251, 191, 36, 0.3);
+    }
+
+    .signal-head {
+      font-size: 14.5px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      margin-bottom: 2px;
+    }
+
+    .signal-body {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.38;
+    }
+
+    .mitigation {
+      color: #fde68a;
+      font-weight: 500;
+    }
+
+    /* Slide 3 bottom verdict banner */
+    .verdict-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 13px 20px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(76, 141, 246, 0.16), rgba(52, 211, 153, 0.1));
+      border: 1px solid rgba(76, 141, 246, 0.35);
+    }
+
+    .verdict-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--g-blue);
+      white-space: nowrap;
+    }
+
+    .verdict-text {
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--text-primary);
+      margin: 0;
+      line-height: 1.35;
+      flex: 1;
+    }
+
+    .verdict-pills {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .v-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #e2e8f0;
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border-strong);
+      padding: 4px 9px;
+      border-radius: 6px;
+    }
+
+    /* Appendix API Slides Layout */
+    .eyebrow.appendix {
+      color: var(--g-purple);
+    }
+
+    .slide-badge.appendix {
+      color: #ddd6fe;
+      background: rgba(167, 139, 250, 0.14);
+      border-color: rgba(167, 139, 250, 0.38);
+    }
+
+    .api-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 0.92fr 1.08fr;
+      gap: 20px;
+      min-height: 0;
+      margin: 4px 0 12px;
+      align-items: stretch;
+    }
+
+    .concept-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 11px;
+    }
+
+    .concept-card {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-left: 3px solid var(--g-blue);
+      border-radius: 11px;
+      padding: 13px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .concept-card.green { border-left-color: var(--g-green); }
+    .concept-card.purple { border-left-color: var(--g-purple); }
+    .concept-card.amber { border-left-color: var(--g-amber); }
+
+    .concept-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .concept-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--g-blue);
+    }
+
+    .concept-card.green .concept-label { color: var(--g-green); }
+    .concept-card.purple .concept-label { color: var(--g-purple); }
+    .concept-card.amber .concept-label { color: var(--g-amber); }
+
+    .api-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: #e2e8f0;
+      background: rgba(148, 163, 184, 0.14);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+
+    .concept-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.22;
+      margin: 0;
+    }
+
+    .concept-desc {
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: var(--text-secondary);
+      margin: 0;
+    }
+
+    .concept-desc strong {
+      color: #e2e8f0;
+      font-weight: 600;
+    }
+
+    .code-stack {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 0;
+    }
+
+    .code-card {
+      flex: 1;
+      background: #080d17;
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .code-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 13px;
+      background: #111827;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .code-route {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .http-badge {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      letter-spacing: 0.04em;
+    }
+
+    .http-badge.patch {
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.16);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+    }
+
+    .http-badge.post {
+      color: #6ee7b7;
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+
+    .http-badge.mcp {
+      color: #c4b5fd;
+      background: rgba(167, 139, 250, 0.18);
+      border: 1px solid rgba(167, 139, 250, 0.4);
+    }
+
+    .route-path {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .code-caption {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .reveal pre.api-pre {
+      margin: 0;
+      padding: 8px 14px;
+      width: 100%;
+      box-sizing: border-box;
+      box-shadow: none;
+      background: transparent;
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      line-height: 1.36;
+      color: #e2e8f0;
+      overflow: hidden;
+      flex: 1;
+      display: flex;
+      align-items: center;
+    }
+
+    .reveal pre.api-pre code {
+      background: transparent;
+      padding: 0;
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      color: inherit;
+      max-height: none;
+      overflow: visible;
+    }
+
+    .ck { color: #93c5fd; }
+    .cs { color: #86efac; }
+    .cn { color: #fde68a; }
+    .cc { color: #64748b; }
+    .cy { color: #c4b5fd; }
+
+    /* Reveal controls subtle dark theme integration */
+    .reveal .controls {
+      color: var(--g-blue);
+    }
+    .reveal .progress {
+      background: rgba(148, 163, 184, 0.15);
+      color: var(--g-blue);
+    }
+    .reveal .slide-number {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+      background: rgba(11, 16, 27, 0.8);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 8px;
+      right: 18px;
+      bottom: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div class="reveal">
+    <div class="slides">
+
+      <!-- =========================================================
+           SLIDE 1: CONTEXT ENGINEERING ARCHITECTURE
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow">01 / Context Engineering Architecture</div>
+              <h1 class="slide-title">Google Knowledge Catalog: The Runtime Context Plane</h1>
+              <p class="slide-subtitle">Replaces passive metadata inventories with an active, self-learning semantic engine that grounds AI agents at query time.</p>
+            </div>
+            <div class="slide-badge">formerly Dataplex Universal Catalog</div>
+          </header>
+
+          <div class="visual-stage">
+            <svg class="diagram-svg" viewBox="0 0 1184 435" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four-stage context engineering architecture from data sources through Knowledge Engine and Context Graph to Context Sets and MCP runtime delivery">
+              <defs>
+                <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4c8df6" />
+                </marker>
+                <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399" />
+                </marker>
+                <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa" />
+                </marker>
+                <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24" />
+                </marker>
+                <linearGradient id="grad-core" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#17243e" />
+                  <stop offset="100%" stop-color="#111827" />
+                </linearGradient>
+                <linearGradient id="grad-studio" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1d1836" />
+                  <stop offset="100%" stop-color="#121726" />
+                </linearGradient>
+                <filter id="glow-blue" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="8" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+
+              <!-- STAGE 1: SOURCES (ZERO DATA MOVEMENT) -->
+              <rect x="6" y="34" width="222" height="316" rx="14" fill="#121928" stroke="rgba(148,163,184,0.22)" stroke-width="1.2" />
+              <text x="24" y="62" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1.2">1. DATA IN PLACE</text>
+
+              <!-- Source Block 1 -->
+              <rect x="22" y="80" width="190" height="72" rx="10" fill="#172033" stroke="rgba(76,141,246,0.35)" stroke-width="1" />
+              <text x="36" y="104" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="700">Structured &amp; Metrics</text>
+              <text x="36" y="124" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">BigQuery, Snowflake,</text>
+              <text x="36" y="140" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Databricks, Looker, dbt</text>
+
+              <!-- Source Block 2 -->
+              <rect x="22" y="166" width="190" height="72" rx="10" fill="#172033" stroke="rgba(52,211,153,0.32)" stroke-width="1" />
+              <text x="36" y="190" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="700">Unstructured &amp; Docs</text>
+              <text x="36" y="210" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">GCS PDFs, Playbooks,</text>
+              <text x="36" y="226" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="11">Wikis, GitHub Repos</text>
+
+              <!-- Source Block 3 -->
+              <rect x="22" y="252" width="190" height="72" rx="10" fill="#172033" stroke="rgba(167,139,250,0.32)" stroke-width="1" />
+              <text x="36" y="276" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13.5" font-weight="700">SaaS &amp; Operational</text>
+              <text x="36" y="296" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">SAP, Salesforce, Workday</text>
+              <text x="36" y="312" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Spanner, Oracle, Postgres</text>
+
+              <!-- Connector 1 -> 2 -->
+              <line x1="228" y1="192" x2="274" y2="192" stroke="#4c8df6" stroke-width="2" marker-end="url(#arr-blue)" />
+              <text x="252" y="179" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="9.5">harvest</text>
+
+              <!-- STAGE 2: KNOWLEDGE ENGINE & CONTEXT GRAPH -->
+              <rect x="282" y="20" width="322" height="330" rx="16" fill="url(#grad-core)" stroke="#4c8df6" stroke-width="1.6" />
+              <text x="302" y="48" fill="#4c8df6" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1.2">2. KNOWLEDGE ENGINE</text>
+              <text x="302" y="72" fill="#f8fafc" font-family="Inter, sans-serif" font-size="17" font-weight="700">Gemini Context Graph</text>
+              <text x="302" y="92" fill="#94a3b8" font-family="Inter, sans-serif" font-size="12">Mines schemas, SQL logs, lineage &amp; policies</text>
+
+              <!-- Visual Context Graph Nodes & Edges -->
+              <g>
+                <!-- Graph Edges -->
+                <line x1="364" y1="158" x2="444" y2="198" stroke="#4c8df6" stroke-width="1.6" stroke-opacity="0.7" />
+                <line x1="528" y1="154" x2="444" y2="198" stroke="#34d399" stroke-width="1.6" stroke-opacity="0.7" />
+                <line x1="364" y1="252" x2="444" y2="198" stroke="#a78bfa" stroke-width="1.6" stroke-opacity="0.7" />
+                <line x1="528" y1="252" x2="444" y2="198" stroke="#fbbf24" stroke-width="1.6" stroke-opacity="0.7" />
+                <line x1="364" y1="158" x2="528" y2="154" stroke="rgba(148,163,184,0.3)" stroke-width="1.1" stroke-dasharray="4 4" />
+                <line x1="364" y1="252" x2="528" y2="252" stroke="rgba(148,163,184,0.3)" stroke-width="1.1" stroke-dasharray="4 4" />
+
+                <!-- Center Hub Node -->
+                <circle cx="444" cy="198" r="34" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2" />
+                <text x="444" y="195" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="11.5" font-weight="700">Entity</text>
+                <text x="444" y="210" text-anchor="middle" fill="#bfdbfe" font-family="JetBrains Mono, monospace" font-size="9.5">Graph</text>
+
+                <!-- Node: Schemas & Joins -->
+                <rect x="304" y="132" width="114" height="40" rx="20" fill="#172554" stroke="#4c8df6" stroke-width="1.2" />
+                <text x="361" y="156" text-anchor="middle" fill="#dbeafe" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Schemas + Joins</text>
+
+                <!-- Node: KPIs & Glossary -->
+                <rect x="472" y="132" width="114" height="40" rx="20" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+                <text x="529" y="156" text-anchor="middle" fill="#d1fae5" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Glossary + KPIs</text>
+
+                <!-- Node: Lineage & Quality -->
+                <rect x="304" y="232" width="114" height="40" rx="20" fill="#2e1065" stroke="#a78bfa" stroke-width="1.2" />
+                <text x="361" y="256" text-anchor="middle" fill="#ede9fe" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">Lineage + DQ</text>
+
+                <!-- Node: Golden SQL & Docs -->
+                <rect x="472" y="232" width="114" height="40" rx="20" fill="#451a03" stroke="#fbbf24" stroke-width="1.2" />
+                <text x="529" y="256" text-anchor="middle" fill="#fef3c7" font-family="Inter, sans-serif" font-size="11.5" font-weight="600">SQL + Policy</text>
+              </g>
+
+              <!-- Primitive pills inside Engine -->
+              <rect x="300" y="294" width="94" height="26" rx="6" fill="rgba(76,141,246,0.16)" stroke="rgba(76,141,246,0.4)" />
+              <text x="347" y="311" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10">Aspect Types</text>
+
+              <rect x="401" y="294" width="88" height="26" rx="6" fill="rgba(52,211,153,0.14)" stroke="rgba(52,211,153,0.4)" />
+              <text x="445" y="311" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10">Confidence</text>
+
+              <rect x="496" y="294" width="92" height="26" rx="6" fill="rgba(167,139,250,0.14)" stroke="rgba(167,139,250,0.4)" />
+              <text x="542" y="311" text-anchor="middle" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-size="10">Search Rank</text>
+
+              <!-- Connector 2 -> 3 -->
+              <line x1="604" y1="192" x2="650" y2="192" stroke="#a78bfa" stroke-width="2" marker-end="url(#arr-purple)" />
+              <text x="627" y="179" text-anchor="middle" fill="#64748b" font-family="JetBrains Mono, monospace" font-size="9.5">compile</text>
+
+              <!-- STAGE 3: CONTEXT SETS & KNOWLEDGE STUDIO -->
+              <rect x="658" y="34" width="232" height="316" rx="14" fill="url(#grad-studio)" stroke="rgba(167,139,250,0.55)" stroke-width="1.4" />
+              <text x="676" y="62" fill="#a78bfa" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1.2">3. CURATE &amp; GOVERN</text>
+
+              <!-- Context Sets Box -->
+              <rect x="676" y="80" width="196" height="114" rx="10" fill="#172033" stroke="rgba(167,139,250,0.45)" stroke-width="1.2" />
+              <text x="692" y="106" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15" font-weight="700">Context Sets</text>
+              <text x="692" y="128" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="12">Reusable, scoped bundles</text>
+              <text x="692" y="146" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">IAM-bound + Versioned</text>
+              <text x="692" y="164" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Terms + SQL + Markdown</text>
+              <text x="692" y="182" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="10.5">Sub-second ranked fetch</text>
+
+              <!-- Knowledge Studio Box -->
+              <rect x="676" y="210" width="196" height="114" rx="10" fill="#172033" stroke="rgba(251,191,36,0.42)" stroke-width="1.2" />
+              <text x="692" y="236" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15" font-weight="700">Knowledge Studio</text>
+              <text x="692" y="258" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="12">Steward command center</text>
+              <text x="692" y="278" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="10.5">Review AI-proposed diffs</text>
+              <text x="692" y="296" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Approve &amp; publish truth</text>
+              <text x="692" y="314" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Explore graph visually</text>
+
+              <!-- Connector 3 -> 4 -->
+              <line x1="890" y1="146" x2="940" y2="146" stroke="#34d399" stroke-width="2" marker-end="url(#arr-green)" />
+              <rect x="893" y="114" width="44" height="22" rx="5" fill="#064e3b" stroke="#34d399" stroke-width="1" />
+              <text x="915" y="129" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700">MCP</text>
+
+              <!-- STAGE 4: RUNTIME AGENTS -->
+              <rect x="948" y="34" width="228" height="316" rx="14" fill="#121928" stroke="rgba(52,211,153,0.45)" stroke-width="1.4" />
+              <text x="966" y="62" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1.2">4. AGENT RUNTIME</text>
+
+              <!-- Protocol strip -->
+              <rect x="966" y="80" width="192" height="54" rx="10" fill="rgba(52,211,153,0.12)" stroke="rgba(52,211,153,0.4)" />
+              <text x="1062" y="103" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="12" font-weight="700">Managed MCP + API</text>
+              <text x="1062" y="122" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="10">OAuth 2.0 + Per-User IAM</text>
+
+              <!-- Agent targets -->
+              <rect x="966" y="150" width="192" height="44" rx="9" fill="#172033" stroke="rgba(148,163,184,0.25)" />
+              <text x="1062" y="177" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Gemini &amp; Vertex Agents</text>
+
+              <rect x="966" y="206" width="192" height="44" rx="9" fill="#172033" stroke="rgba(148,163,184,0.25)" />
+              <text x="1062" y="233" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="600">External LLMs &amp; IDEs</text>
+
+              <rect x="966" y="262" width="192" height="62" rx="9" fill="#172033" stroke="rgba(148,163,184,0.25)" />
+              <text x="1062" y="287" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="600">Custom BI / SQL Agents</text>
+              <text x="1062" y="307" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">Exact context, lower tokens</text>
+
+              <!-- SELF-LEARNING FEEDBACK LOOP (BOTTOM ARC) -->
+              <path d="M 1062 350 L 1062 400 C 1062 414, 1052 418, 1038 418 L 468 418 C 452 418, 444 410, 444 396 L 444 360"
+                    stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arr-amber)" />
+              <!-- Branch up into Knowledge Studio (starts from top of pill so line never crosses label) -->
+              <path d="M 774 401 L 774 360" stroke="#fbbf24" stroke-width="2" stroke-dasharray="6 4" fill="none" marker-end="url(#arr-amber)" />
+
+              <rect x="525" y="401" width="480" height="30" rx="15" fill="#1f1708" stroke="#fbbf24" stroke-width="1.2" />
+              <text x="765" y="420" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">
+                SELF-LEARNING LOOP: Agent Traces -> Gap Detection -> Diff Approval
+              </text>
+            </svg>
+          </div>
+
+          <footer class="keynote-rail">
+            <div class="rail-item">
+              <span class="rail-kicker">Precision Grounding</span>
+              <p class="rail-copy">Injects <strong>only ranked schemas, metrics, and rules</strong> per prompt, cutting hallucinations and token spend.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker amber">Self-Learning Curation</span>
+              <p class="rail-copy">Breaks manual catalog bottlenecks by mining <strong>agent interaction traces</strong> into staged diffs in Knowledge Studio.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker green">Standardized Delivery</span>
+              <p class="rail-copy">Managed <span class="tok">MCP</span> servers and Context APIs serve governed context to any agent framework under OAuth/IAM.</p>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Slide 1 frames Knowledge Catalog through a context engineering lens. Rather than a static catalog built for compliance audits, it operates as a runtime context plane: Gemini builds a Context Graph from schemas, query history, lineage, and docs; stewards package IAM-bound Context Sets in Knowledge Studio; and agents retrieve exact context dynamically over managed MCP servers. Crucially, agent traces feed back into the loop to propose context diffs automatically.
+        </aside>
+      </section>
+
+      <!-- =========================================================
+           SLIDE 2: UNIVERSAL REACH (ANY DATA, ANYWHERE)
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow">02 / Federation &amp; Multimodal Mechanics</div>
+              <h1 class="slide-title">One Context Plane Across Any Data, Anywhere</h1>
+              <p class="slide-subtitle">Federates metadata, semantics, and unstructured context across hybrid estates with zero raw data migration.</p>
+            </div>
+            <div class="slide-badge">Metadata Plane != Data Plane</div>
+          </header>
+
+          <div class="visual-stage">
+            <svg class="diagram-svg" viewBox="0 0 1184 435" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Hub and spoke federation topology showing Google Knowledge Catalog connecting native GCP, multicloud warehouses, enterprise databases and unstructured repos, and SaaS and partner catalogs">
+              <defs>
+                <radialGradient id="hub-glow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="rgba(76, 141, 246, 0.34)" />
+                  <stop offset="65%" stop-color="rgba(76, 141, 246, 0.08)" />
+                  <stop offset="100%" stop-color="rgba(76, 141, 246, 0)" />
+                </radialGradient>
+                <linearGradient id="hub-fill" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#1e3a8a" />
+                  <stop offset="100%" stop-color="#0f172a" />
+                </linearGradient>
+                <marker id="sp-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4c8df6" />
+                </marker>
+                <marker id="sp-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399" />
+                </marker>
+                <marker id="sp-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24" />
+                </marker>
+                <marker id="sp-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa" />
+                </marker>
+              </defs>
+
+              <!-- Soft center aura -->
+              <circle cx="592" cy="218" r="175" fill="url(#hub-glow)" />
+
+              <!-- SPOKES (Connectors from 4 domains into center hub) -->
+              <!-- Top-Left -> Center -->
+              <path d="M 356 122 C 425 122, 442 182, 488 196" stroke="#4c8df6" stroke-width="2.2" fill="none" marker-end="url(#sp-blue)" />
+              <rect x="364" y="88" width="126" height="22" rx="11" fill="#0f172a" stroke="rgba(76,141,246,0.5)" />
+              <text x="427" y="102" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="9.5">Native Auto-Harvest</text>
+
+              <!-- Top-Right -> Center -->
+              <path d="M 828 122 C 759 122, 742 182, 696 196" stroke="#34d399" stroke-width="2.2" fill="none" marker-end="url(#sp-green)" marker-start="url(#sp-green)" />
+              <rect x="694" y="88" width="134" height="22" rx="11" fill="#0f172a" stroke="rgba(52,211,153,0.5)" />
+              <text x="761" y="102" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="9.5">Connectors + Iceberg</text>
+
+              <!-- Bottom-Left -> Center -->
+              <path d="M 356 314 C 425 314, 442 254, 488 240" stroke="#fbbf24" stroke-width="2.2" fill="none" marker-end="url(#sp-amber)" />
+              <rect x="360" y="324" width="136" height="22" rx="11" fill="#0f172a" stroke="rgba(251,191,36,0.5)" />
+              <text x="428" y="338" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="9.5">Scheduled + Gemini AI</text>
+
+              <!-- Bottom-Right -> Center -->
+              <path d="M 828 314 C 759 314, 742 254, 696 240" stroke="#a78bfa" stroke-width="2.2" fill="none" marker-end="url(#sp-purple)" marker-start="url(#sp-purple)" />
+              <rect x="694" y="324" width="136" height="22" rx="11" fill="#0f172a" stroke="rgba(167,139,250,0.5)" />
+              <text x="762" y="338" text-anchor="middle" fill="#ddd6fe" font-family="JetBrains Mono, monospace" font-size="9.5">Bi-Directional Sync</text>
+
+              <!-- QUADRANT 1: TOP-LEFT (NATIVE GCP) -->
+              <rect x="12" y="24" width="344" height="176" rx="14" fill="#121928" stroke="rgba(76,141,246,0.45)" stroke-width="1.3" />
+              <text x="32" y="52" fill="#4c8df6" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1">NATIVE GOOGLE CLOUD</text>
+              <text x="32" y="74" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15.5" font-weight="700">Zero-Config Deep Context</text>
+              <!-- Chips -->
+              <rect x="32" y="92" width="96" height="28" rx="7" fill="#172554" stroke="rgba(76,141,246,0.4)" />
+              <text x="80" y="110" text-anchor="middle" fill="#dbeafe" font-family="JetBrains Mono, monospace" font-size="11">BigQuery</text>
+              <rect x="136" y="92" width="96" height="28" rx="7" fill="#172554" stroke="rgba(76,141,246,0.4)" />
+              <text x="184" y="110" text-anchor="middle" fill="#dbeafe" font-family="JetBrains Mono, monospace" font-size="11">Spanner</text>
+              <rect x="240" y="92" width="96" height="28" rx="7" fill="#172554" stroke="rgba(76,141,246,0.4)" />
+              <text x="288" y="110" text-anchor="middle" fill="#dbeafe" font-family="JetBrains Mono, monospace" font-size="11">AlloyDB</text>
+
+              <rect x="32" y="128" width="92" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="78" y="146" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Cloud SQL</text>
+              <rect x="132" y="128" width="82" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="173" y="146" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Looker</text>
+              <rect x="222" y="128" width="114" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="279" y="146" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">GCS + Firestore</text>
+              <text x="32" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Auto lineage, profiling, quality &amp; semantic KPIs</text>
+
+              <!-- QUADRANT 2: TOP-RIGHT (MULTICLOUD & LAKEHOUSE) -->
+              <rect x="828" y="24" width="344" height="176" rx="14" fill="#121928" stroke="rgba(52,211,153,0.45)" stroke-width="1.3" />
+              <text x="848" y="52" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1">MULTICLOUD &amp; OPEN LAKEHOUSE</text>
+              <text x="848" y="74" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15.5" font-weight="700">Cross-Cloud Metadata Federation</text>
+
+              <rect x="848" y="92" width="146" height="28" rx="7" fill="#064e3b" stroke="rgba(52,211,153,0.45)" />
+              <text x="921" y="110" text-anchor="middle" fill="#d1fae5" font-family="JetBrains Mono, monospace" font-size="11">Snowflake Horizon</text>
+              <rect x="1002" y="92" width="150" height="28" rx="7" fill="#064e3b" stroke="rgba(52,211,153,0.45)" />
+              <text x="1077" y="110" text-anchor="middle" fill="#d1fae5" font-family="JetBrains Mono, monospace" font-size="11">Databricks Unity</text>
+
+              <rect x="848" y="128" width="136" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="916" y="146" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Iceberg REST</text>
+              <rect x="992" y="128" width="160" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="1072" y="146" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">AWS Glue / S3 / Azure</text>
+              <text x="848" y="182" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Remote execution stays federated via BigLake</text>
+
+              <!-- QUADRANT 3: BOTTOM-LEFT (ON-PREM DBs & UNSTRUCTURED) -->
+              <rect x="12" y="236" width="344" height="176" rx="14" fill="#121928" stroke="rgba(251,191,36,0.42)" stroke-width="1.3" />
+              <text x="32" y="264" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1">ON-PREM DBs, PIPELINES &amp; FILES</text>
+              <text x="32" y="286" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15.5" font-weight="700">Structured + Unstructured Estate</text>
+
+              <rect x="32" y="304" width="76" height="28" rx="7" fill="#451a03" stroke="rgba(251,191,36,0.4)" />
+              <text x="70" y="322" text-anchor="middle" fill="#fef3c7" font-family="JetBrains Mono, monospace" font-size="11">Oracle</text>
+              <rect x="116" y="304" width="98" height="28" rx="7" fill="#451a03" stroke="rgba(251,191,36,0.4)" />
+              <text x="165" y="322" text-anchor="middle" fill="#fef3c7" font-family="JetBrains Mono, monospace" font-size="11">SQL Server</text>
+              <rect x="222" y="304" width="114" height="28" rx="7" fill="#451a03" stroke="rgba(251,191,36,0.4)" />
+              <text x="279" y="322" text-anchor="middle" fill="#fef3c7" font-family="JetBrains Mono, monospace" font-size="11">Postgres/MySQL</text>
+
+              <rect x="32" y="340" width="70" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="67" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">dbt</text>
+              <rect x="110" y="340" width="110" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="165" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">PDFs / Images</text>
+              <rect x="228" y="340" width="108" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="282" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Wikis / GitHub</text>
+              <text x="32" y="394" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Entity extraction &amp; smart object context APIs</text>
+
+              <!-- QUADRANT 4: BOTTOM-RIGHT (SAAS & PARTNER CATALOGS) -->
+              <rect x="828" y="236" width="344" height="176" rx="14" fill="#121928" stroke="rgba(167,139,250,0.45)" stroke-width="1.3" />
+              <text x="848" y="264" fill="#a78bfa" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600" letter-spacing="1">SAAS &amp; GOVERNANCE ECOSYSTEM</text>
+              <text x="848" y="286" fill="#f8fafc" font-family="Inter, sans-serif" font-size="15.5" font-weight="700">Coexist, Never Rip-and-Replace</text>
+
+              <rect x="848" y="304" width="96" height="28" rx="7" fill="#2e1065" stroke="rgba(167,139,250,0.45)" />
+              <text x="896" y="322" text-anchor="middle" fill="#ede9fe" font-family="JetBrains Mono, monospace" font-size="11">Salesforce</text>
+              <rect x="952" y="304" width="60" height="28" rx="7" fill="#2e1065" stroke="rgba(167,139,250,0.45)" />
+              <text x="982" y="322" text-anchor="middle" fill="#ede9fe" font-family="JetBrains Mono, monospace" font-size="11">SAP</text>
+              <rect x="1020" y="304" width="132" height="28" rx="7" fill="#2e1065" stroke="rgba(167,139,250,0.45)" />
+              <text x="1086" y="322" text-anchor="middle" fill="#ede9fe" font-family="JetBrains Mono, monospace" font-size="11">Workday / Docs</text>
+
+              <rect x="848" y="340" width="84" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="890" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Collibra</text>
+              <rect x="940" y="340" width="66" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="973" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="11">Atlan</text>
+              <rect x="1014" y="340" width="138" height="28" rx="7" fill="#172033" stroke="rgba(148,163,184,0.28)" />
+              <text x="1083" y="358" text-anchor="middle" fill="#cbd5e1" font-family="JetBrains Mono, monospace" font-size="10.5">DataHub / Anomalo</text>
+              <text x="848" y="394" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11.5">Sync glossaries, policies &amp; lineage bidirectionally</text>
+
+              <!-- CENTER HUB: KNOWLEDGE CATALOG CONTROL PLANE -->
+              <rect x="488" y="138" width="208" height="160" rx="20" fill="url(#hub-fill)" stroke="#60a5fa" stroke-width="2.2" />
+              <text x="592" y="168" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600" letter-spacing="1.2">UNIVERSAL PLANE</text>
+              <text x="592" y="194" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="18" font-weight="800">Knowledge Catalog</text>
+
+              <line x1="516" y1="208" x2="668" y2="208" stroke="rgba(148,163,184,0.28)" stroke-width="1" />
+
+              <text x="592" y="230" text-anchor="middle" fill="#e2e8f0" font-family="JetBrains Mono, monospace" font-size="10.5">Context Graph + Aspects</text>
+              <text x="592" y="250" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="10.5">Unified IAM + Context Sets</text>
+              <text x="592" y="270" text-anchor="middle" fill="#fde68a" font-family="JetBrains Mono, monospace" font-size="10.5">MCP + Context APIs</text>
+
+              <!-- Bottom badge below hub -->
+              <rect x="508" y="366" width="168" height="32" rx="16" fill="rgba(76,141,246,0.14)" stroke="rgba(76,141,246,0.45)" />
+              <text x="592" y="386" text-anchor="middle" fill="#bfdbfe" font-family="JetBrains Mono, monospace" font-size="11" font-weight="600">Zero Raw Data Copy</text>
+              <line x1="592" y1="298" x2="592" y2="366" stroke="rgba(76,141,246,0.45)" stroke-width="1.4" stroke-dasharray="3 3" />
+            </svg>
+          </div>
+
+          <footer class="keynote-rail">
+            <div class="rail-item">
+              <span class="rail-kicker">Borderless Metadata</span>
+              <p class="rail-copy">Indexes tables, docs, and SaaS schemas <strong>in place</strong> across GCP, AWS, Azure, and on-prem without ETL lock-in.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker green">Open Standards First</span>
+              <p class="rail-copy">Uses <span class="tok">Iceberg REST</span>, managed metadata connectors, and <span class="tok">MCP</span> so query engines and LLMs stay decoupled.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker purple">Incremental Adoption</span>
+              <p class="rail-copy">Synchronizes bi-directionally with <strong>Collibra, Atlan, and DataHub</strong> to activate existing governance investments for AI.</p>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Slide 2 answers the core enterprise architecture question: can one catalog manage context across all data types regardless of location? Yes, because Knowledge Catalog separates the metadata plane from the data plane. Native GCP sources harvest automatically, multicloud engines connect via metadata connectors and Iceberg REST, unstructured docs gain Gemini entity extraction, and existing governance catalogs sync bi-directionally so enterprises do not have to rip and replace.
+        </aside>
+      </section>
+
+      <!-- =========================================================
+           SLIDE 3: PRACTICAL SAAS HARVESTING & INTEGRATION PATTERNS
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow">03 / Enterprise SaaS Integration Patterns</div>
+              <h1 class="slide-title">Harvesting &amp; Integrating the Real Enterprise SaaS Stack</h1>
+              <p class="slide-subtitle">Match each SaaS tier to its right technical ingestion pattern: native connectors, Custom Entries, operational Aspects, IAM, or federated MCP.</p>
+            </div>
+            <div class="slide-badge">5 Integration Patterns</div>
+          </header>
+
+          <div class="visual-stage">
+            <svg class="diagram-svg" viewBox="0 0 1184 440" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Five horizontal integration swimlanes mapping enterprise SaaS tools across data, ERP, DevOps, security, identity, and collaboration to technical harvesting mechanisms and Google Knowledge Catalog">
+              <defs>
+                <marker id="ln-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#4c8df6" />
+                </marker>
+                <marker id="ln-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#34d399" />
+                </marker>
+                <marker id="ln-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#a78bfa" />
+                </marker>
+                <marker id="ln-cyan" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#38bdf8" />
+                </marker>
+                <marker id="ln-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#fbbf24" />
+                </marker>
+                <linearGradient id="kc-dest-grad" x1="0" y1="0" x2="0.8" y2="1">
+                  <stop offset="0%" stop-color="#192848" />
+                  <stop offset="100%" stop-color="#101828" />
+                </linearGradient>
+              </defs>
+
+              <!-- ================= LANE 1: DATA, BI & GOVERNANCE ================= -->
+              <rect x="6" y="6" width="438" height="76" rx="11" fill="#121928" stroke="rgba(76,141,246,0.48)" stroke-width="1.2" />
+              <rect x="6" y="6" width="4" height="76" rx="2" fill="#4c8df6" />
+              <text x="22" y="26" fill="#4c8df6" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">DATA, BI &amp; GOVERNANCE</text>
+              <text x="22" y="47" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">Looker  |  Snowflake  |  Databricks  |  Collibra</text>
+              <text x="22" y="66" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Tableau  |  Power BI</text>
+
+              <line x1="444" y1="44" x2="466" y2="44" stroke="#4c8df6" stroke-width="1.8" marker-end="url(#ln-blue)" />
+
+              <rect x="470" y="6" width="414" height="76" rx="11" fill="#141d31" stroke="rgba(76,141,246,0.34)" stroke-width="1.1" />
+              <text x="486" y="27" fill="#dbeafe" font-family="Inter, sans-serif" font-size="13" font-weight="700">Native, Managed &amp; BI Metadata APIs</text>
+              <text x="486" y="47" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Native (Looker) + Managed Connectors (Snowflake, Databricks)</text>
+              <text x="486" y="65" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">Collibra bi-directional sync + Tableau / Power BI Metadata APIs</text>
+
+              <line x1="884" y1="44" x2="914" y2="44" stroke="#4c8df6" stroke-width="1.8" marker-end="url(#ln-blue)" />
+
+              <!-- ================= LANE 2: ERP, FINANCE, CRM & ITSM ================= -->
+              <rect x="6" y="94" width="438" height="76" rx="11" fill="#121928" stroke="rgba(52,211,153,0.45)" stroke-width="1.2" />
+              <rect x="6" y="94" width="4" height="76" rx="2" fill="#34d399" />
+              <text x="22" y="114" fill="#34d399" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">ERP, FINANCE, CRM &amp; ITSM</text>
+              <text x="22" y="135" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">Oracle Fusion ERP  |  NetSuite  |  SAP Ariba &amp; Concur</text>
+              <text x="22" y="154" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Salesforce (Sales/Service)  |  ServiceNow</text>
+
+              <line x1="444" y1="132" x2="466" y2="132" stroke="#34d399" stroke-width="1.8" marker-end="url(#ln-green)" />
+
+              <rect x="470" y="94" width="414" height="76" rx="11" fill="#122126" stroke="rgba(52,211,153,0.34)" stroke-width="1.1" />
+              <text x="486" y="115" fill="#d1fae5" font-family="Inter, sans-serif" font-size="13" font-weight="700">Metadata Import API + Custom Entry Types</text>
+              <text x="486" y="135" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Integration Connectors / REST &amp; OData -&gt; JSONL batch import</text>
+              <text x="486" y="153" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">Maps ERP, CRM &amp; ServiceNow CMDB schemas into Custom Entries</text>
+
+              <line x1="884" y1="132" x2="914" y2="132" stroke="#34d399" stroke-width="1.8" marker-end="url(#ln-green)" />
+
+              <!-- ================= LANE 3: DEVOPS, OBSERVABILITY & SECOPS ================= -->
+              <rect x="6" y="182" width="438" height="76" rx="11" fill="#121928" stroke="rgba(167,139,250,0.45)" stroke-width="1.2" />
+              <rect x="6" y="182" width="4" height="76" rx="2" fill="#a78bfa" />
+              <text x="22" y="202" fill="#a78bfa" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">DEVOPS, OBSERVABILITY &amp; SECOPS</text>
+              <text x="22" y="223" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="10" font-weight="600">GitHub Ent. | SonarQube | JFrog | Terraform (HCP)</text>
+              <text x="22" y="242" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10">Datadog, Dynatrace, Splunk | CrowdStrike, Wiz, Prisma, Zscaler</text>
+
+              <line x1="444" y1="220" x2="466" y2="220" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#ln-purple)" />
+
+              <rect x="470" y="182" width="414" height="76" rx="11" fill="#1a172e" stroke="rgba(167,139,250,0.34)" stroke-width="1.1" />
+              <text x="486" y="203" fill="#ede9fe" font-family="Inter, sans-serif" font-size="13" font-weight="700">Event-Driven Aspects &amp; OpenLineage</text>
+              <text x="486" y="223" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Attach SLO, vuln, build &amp; IaC state as Aspects (not raw logs)</text>
+              <text x="486" y="241" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">OpenLineage + CI/CD webhooks + GitHub repo docs harvest</text>
+
+              <line x1="884" y1="220" x2="914" y2="220" stroke="#a78bfa" stroke-width="1.8" marker-end="url(#ln-purple)" />
+
+              <!-- ================= LANE 4: IDENTITY & ACCESS (IdP) ================= -->
+              <rect x="6" y="270" width="438" height="76" rx="11" fill="#121928" stroke="rgba(56,189,248,0.45)" stroke-width="1.2" />
+              <rect x="6" y="270" width="4" height="76" rx="2" fill="#38bdf8" />
+              <text x="22" y="290" fill="#38bdf8" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">IDENTITY &amp; ACCESS BACKBONE (IdP)</text>
+              <text x="22" y="311" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">Okta  |  Microsoft Entra ID</text>
+              <text x="22" y="330" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">Not cataloged as data: enforces per-user visibility at runtime</text>
+
+              <line x1="444" y1="308" x2="466" y2="308" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ln-cyan)" />
+
+              <rect x="470" y="270" width="414" height="76" rx="11" fill="#102030" stroke="rgba(56,189,248,0.34)" stroke-width="1.1" />
+              <text x="486" y="291" fill="#e0f2fe" font-family="Inter, sans-serif" font-size="13" font-weight="700">Workforce Identity Federation -&gt; IAM</text>
+              <text x="486" y="311" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">Maps IdP groups to Entry Group ACLs &amp; Context Set policies</text>
+              <text x="486" y="329" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">Enforced via OAuth 2.0 on every MCP &amp; Context API request</text>
+
+              <line x1="884" y1="308" x2="914" y2="308" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ln-cyan)" />
+
+              <!-- ================= LANE 5: COLLABORATION, DOCS & TICKETS ================= -->
+              <rect x="6" y="358" width="438" height="76" rx="11" fill="#121928" stroke="rgba(251,191,36,0.45)" stroke-width="1.2" />
+              <rect x="6" y="358" width="4" height="76" rx="2" fill="#fbbf24" />
+              <text x="22" y="378" fill="#fbbf24" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1">COLLABORATION, DOCS &amp; TICKETS</text>
+              <text x="22" y="399" fill="#f8fafc" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="600">M365 (Teams, SharePoint, Exchange)  |  Slack</text>
+              <text x="22" y="418" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="10.5">Confluence  |  Atlassian Jira  |  Figma</text>
+
+              <line x1="444" y1="396" x2="466" y2="396" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#ln-amber)" />
+
+              <rect x="470" y="358" width="414" height="76" rx="11" fill="#211b10" stroke="rgba(251,191,36,0.34)" stroke-width="1.1" />
+              <text x="486" y="379" fill="#fef3c7" font-family="Inter, sans-serif" font-size="13" font-weight="700">Hybrid Split: Doc Index + Federated MCP</text>
+              <text x="486" y="399" fill="#cbd5e1" font-family="Inter, sans-serif" font-size="11">SharePoint &amp; Confluence docs -&gt; GCS / Catalog object context</text>
+              <text x="486" y="417" fill="#94a3b8" font-family="Inter, sans-serif" font-size="11">Slack, Teams, Email, Jira, Figma -&gt; Enterprise Search / MCP</text>
+
+              <line x1="884" y1="396" x2="914" y2="396" stroke="#fbbf24" stroke-width="1.8" marker-end="url(#ln-amber)" />
+
+              <!-- Dashed branch for SharePoint/Confluence docs upward into Knowledge Catalog -->
+              <path d="M 884 374 L 900 374 L 900 242 L 914 242" stroke="#fbbf24" stroke-width="1.4" stroke-dasharray="4 3" fill="none" marker-end="url(#ln-amber)" />
+
+              <!-- ================= RIGHT COLUMN: DESTINATION ARCHITECTURE ================= -->
+              <!-- Upper Destination: Knowledge Catalog Control Plane -->
+              <rect x="920" y="6" width="258" height="252" rx="14" fill="url(#kc-dest-grad)" stroke="#60a5fa" stroke-width="1.8" />
+              <text x="1049" y="32" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="1.2">KNOWLEDGE CATALOG</text>
+              <text x="1049" y="54" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="16.5" font-weight="800">Unified Context Graph</text>
+
+              <rect x="938" y="72" width="222" height="46" rx="9" fill="#172554" stroke="rgba(76,141,246,0.5)" />
+              <text x="1049" y="92" text-anchor="middle" fill="#dbeafe" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Entry Groups &amp; Custom Types</text>
+              <text x="1049" y="109" text-anchor="middle" fill="#93c5fd" font-family="JetBrains Mono, monospace" font-size="9.5">Tables, BI, ERP, CRM, CMDB, Docs</text>
+
+              <rect x="938" y="130" width="222" height="46" rx="9" fill="#2e1065" stroke="rgba(167,139,250,0.5)" />
+              <text x="1049" y="150" text-anchor="middle" fill="#ede9fe" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Modular Aspect Types</text>
+              <text x="1049" y="167" text-anchor="middle" fill="#c4b5fd" font-family="JetBrains Mono, monospace" font-size="9.5">DQ, Lineage, SLO, SecOps, IaC</text>
+
+              <rect x="938" y="188" width="222" height="48" rx="9" fill="#064e3b" stroke="rgba(52,211,153,0.5)" />
+              <text x="1049" y="209" text-anchor="middle" fill="#d1fae5" font-family="Inter, sans-serif" font-size="12.5" font-weight="700">Governed Context Sets</text>
+              <text x="1049" y="226" text-anchor="middle" fill="#6ee7b7" font-family="JetBrains Mono, monospace" font-size="9.5">Managed MCP + Context API</text>
+
+              <!-- Middle Destination: Policy & IAM Gate -->
+              <rect x="920" y="270" width="258" height="76" rx="12" fill="#0e2233" stroke="#38bdf8" stroke-width="1.5" />
+              <text x="1049" y="294" text-anchor="middle" fill="#7dd3fc" font-family="JetBrains Mono, monospace" font-size="10.5" font-weight="700" letter-spacing="0.8">RUNTIME POLICY GATE</text>
+              <text x="1049" y="315" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700">IAM + OAuth 2.0 Enforcement</text>
+              <text x="1049" y="333" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5">Governs Catalog &amp; Search MCPs</text>
+
+              <!-- Vertical policy enforcement arrows up & down from Policy Gate -->
+              <line x1="1049" y1="270" x2="1049" y2="262" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ln-cyan)" />
+              <line x1="1049" y1="346" x2="1049" y2="354" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#ln-cyan)" />
+
+              <!-- Bottom Destination: Paired Enterprise Search + MCP Mesh -->
+              <rect x="920" y="358" width="258" height="76" rx="12" fill="#21190c" stroke="#fbbf24" stroke-width="1.5" />
+              <text x="1049" y="382" text-anchor="middle" fill="#fcd34d" font-family="JetBrains Mono, monospace" font-size="10" font-weight="700" letter-spacing="0.8">COMPLEMENTARY LAYER</text>
+              <text x="1049" y="403" text-anchor="middle" fill="#f8fafc" font-family="Inter, sans-serif" font-size="13" font-weight="700">Enterprise Search + MCP Mesh</text>
+              <text x="1049" y="421" text-anchor="middle" fill="#94a3b8" font-family="JetBrains Mono, monospace" font-size="9.5">Merges chat &amp; tickets at runtime</text>
+            </svg>
+          </div>
+
+          <footer class="keynote-rail">
+            <div class="rail-item">
+              <span class="rail-kicker green">Model Objects, Not Raw Noise</span>
+              <p class="rail-copy">Ingest <strong>ERP, CRM, and CMDB schemas</strong> via Custom Entries; attach Datadog, Wiz, and SonarQube state as lightweight <span class="tok">Aspects</span>.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker">Identity Drives Runtime Trust</span>
+              <p class="rail-copy"><strong>Okta and Entra ID</strong> federate directly into GCP IAM so every <span class="tok">MCP</span> retrieval respects source-system permissions.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker amber">Clean Split for Workplace Tools</span>
+              <p class="rail-copy">Index durable <strong>SharePoint/Confluence</strong> docs into catalog context; keep Slack, Teams, Jira, and Figma in a paired Search/MCP layer.</p>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Slide 3 makes Slide 2 concrete using a realistic enterprise SaaS portfolio. The key architectural rule is matching each SaaS category to the right technical pattern: Data and BI platforms use native harvesting, managed connectors, and BI metadata APIs; ERP, CRM, and ServiceNow map business objects and CMDB items into Custom Entry Types via the Metadata Import API; DevOps, Observability, and SecOps tools should not dump raw logs into the catalog, instead attaching health, build, IaC, and security posture as modular Aspects via webhooks and OpenLineage; Okta and Entra ID form the runtime IAM enforcement plane; and workplace collaboration tools split cleanly between durable documentation (indexed) and ephemeral chat or tickets (paired Enterprise Search and federated MCP).
+        </aside>
+      </section>
+
+      <!-- =========================================================
+           SLIDE 4: CREDIBLE ENTERPRISE VERDICT & BOUNDARIES
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow">04 / Enterprise Adoption Assessment</div>
+              <h1 class="slide-title">Strong Contender, With Clear Architectural Boundaries</h1>
+              <p class="slide-subtitle">A candid architectural evaluation: where Knowledge Catalog wins as a universal context plane and what to pair alongside it.</p>
+            </div>
+            <div class="slide-badge">Architecture Review</div>
+          </header>
+
+          <div class="verdict-grid">
+            <!-- LEFT: WHERE IT WINS -->
+            <article class="verdict-panel wins">
+              <div class="panel-top">
+                <h2 class="panel-title">
+                  <span class="status-dot green"></span>
+                  Why Adopt as Core Context Plane
+                </h2>
+                <span class="panel-tag green">High Fit</span>
+              </div>
+
+              <ul class="signal-list">
+                <li class="signal-row">
+                  <span class="signal-num green">01</span>
+                  <div>
+                    <div class="signal-head">Purpose-Built for Agentic Context</div>
+                    <div class="signal-body">Context Graph, scoped <span class="tok">Context Sets</span>, and managed <span class="tok">MCP</span> turn enterprise metadata into low-latency, token-efficient agent grounding.</div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num green">02</span>
+                  <div>
+                    <div class="signal-head">True Hybrid &amp; Multimodal Reach</div>
+                    <div class="signal-body">Federates BigQuery, Snowflake, Databricks, Iceberg REST, SaaS schemas, and object-store docs in one graph with zero raw data copy.</div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num green">03</span>
+                  <div>
+                    <div class="signal-head">Closed-Loop Stewardship at Scale</div>
+                    <div class="signal-body">Gemini auto-drafts definitions and mines failed agent traces into reviewable diffs inside Knowledge Studio, avoiding catalog rot.</div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num green">04</span>
+                  <div>
+                    <div class="signal-head">Governance &amp; Ecosystem Interop</div>
+                    <div class="signal-body">Combines Dataplex lineage, data quality gates, and per-user IAM with bi-directional sync to Collibra, Atlan, and DataHub.</div>
+                  </div>
+                </li>
+              </ul>
+            </article>
+
+            <!-- RIGHT: HONEST BOUNDARIES -->
+            <article class="verdict-panel bounds">
+              <div class="panel-top">
+                <h2 class="panel-title">
+                  <span class="status-dot amber"></span>
+                  Honest Boundaries to Design Around
+                </h2>
+                <span class="panel-tag amber">Architect Mitigations</span>
+              </div>
+
+              <ul class="signal-list">
+                <li class="signal-row">
+                  <span class="signal-num amber">01</span>
+                  <div>
+                    <div class="signal-head">External &amp; On-Prem Connector Overhead</div>
+                    <div class="signal-body">Non-GCP clouds and legacy DBs need scheduled connector ops vs. native GCP auto-harvest. <span class="mitigation">Design: onboard high-value domains first.</span></div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num amber">02</span>
+                  <div>
+                    <div class="signal-head">Data Context != Workplace Chatter</div>
+                    <div class="signal-body">Does not natively index Slack/Teams threads, email, meetings, or Jira tickets. <span class="mitigation">Design: pair with Enterprise Search / Gemini Enterprise.</span></div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num amber">03</span>
+                  <div>
+                    <div class="signal-head">Runtime IAM &amp; ACL Alignment</div>
+                    <div class="signal-body">Strict <span class="tok">MCP</span> permission checks silently drop or block context if federated identities drift. <span class="mitigation">Design: standardize IdP-to-IAM mapping early.</span></div>
+                  </div>
+                </li>
+                <li class="signal-row">
+                  <span class="signal-num amber">04</span>
+                  <div>
+                    <div class="signal-head">DCU Metering &amp; Structural Quotas</div>
+                    <div class="signal-body">Premium DCUs apply to lineage/quality; glossaries and data products carry scale limits. <span class="mitigation">Design: scope profiling and lineage to prod tiers.</span></div>
+                  </div>
+                </li>
+              </ul>
+            </article>
+          </div>
+
+          <footer class="verdict-banner">
+            <span class="verdict-label">Enterprise Verdict</span>
+            <p class="verdict-text">
+              A top-tier contender for unifying <strong>data &amp; AI context across hybrid estates</strong> when paired with federated IAM hygiene and an enterprise workplace search layer.
+            </p>
+            <div class="verdict-pills">
+              <span class="v-pill">MCP Ready</span>
+              <span class="v-pill">Zero Data Copy</span>
+              <span class="v-pill">Hybrid Scope</span>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Slide 4 gives architects a credible, hype-free verdict. Knowledge Catalog is a strong enterprise contender for managing data and AI context across structured, unstructured, and multicloud assets, especially for teams adopting MCP-based agents. Being upfront about the four real boundaries (connector ops for non-GCP estates, pairing with enterprise workplace search for Slack/email/Jira, federated IAM hygiene, and DCU cost scoping) builds immediate trust with architecture review boards.
+        </aside>
+      </section>
+
+      <!-- =========================================================
+           APPENDIX A1: KNOWLEDGE CURATION APIS
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow appendix">Appendix A1 / Knowledge Curation APIs</div>
+              <h1 class="slide-title">Curating High-Signal Context Programmatically</h1>
+              <p class="slide-subtitle">Context engineering requires typed semantics, bulk federation, and drift control via <span class="tok">dataplex.googleapis.com/v1</span>.</p>
+            </div>
+            <div class="slide-badge appendix">Appendix A1</div>
+          </header>
+
+          <div class="api-grid">
+            <!-- LEFT: CONTEXT ENGINEERING CONCEPTS -->
+            <div class="concept-stack">
+              <article class="concept-card">
+                <div class="concept-top">
+                  <span class="concept-label">01 / Signal Structure</span>
+                  <span class="api-chip">AspectType + UpdateEntry</span>
+                </div>
+                <h2 class="concept-title">Enforce Typed Schemas Over Free-Text Prose</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Prevent ambiguous LLM guessing. Knowledge Catalog models business definitions, golden joins, PII, and SLO health as strongly typed <strong>Aspects</strong> attached via idempotent <span class="tok">allowMissing=true</span> upserts.
+                </p>
+              </article>
+
+              <article class="concept-card green">
+                <div class="concept-top">
+                  <span class="concept-label">02 / Ingestion Scale</span>
+                  <span class="api-chip">CreateMetadataJob</span>
+                </div>
+                <h2 class="concept-title">Batch-Import External Estates Without API Storms</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Keep multicloud and SaaS context synchronized. Async <span class="tok">IMPORT</span> jobs ingest JSONL snapshots from GCS into scoped <strong>Entry Groups</strong>, mapping Oracle, SAP, Salesforce, and glossaries in bulk.
+                </p>
+              </article>
+
+              <article class="concept-card purple">
+                <div class="concept-top">
+                  <span class="concept-label">03 / Curation &amp; Freshness</span>
+                  <span class="api-chip">Context Sets + Studio</span>
+                </div>
+                <h2 class="concept-title">Package Verified Rules &amp; Close the Feedback Loop</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Stop catalog rot. <span class="tok">entryGroup.type=context-set</span> bundles <strong>Document</strong> policies and <strong>Query Templates</strong>, while Gemini mines agent traces into staged diffs for steward approval.
+                </p>
+              </article>
+            </div>
+
+            <!-- RIGHT: CONCRETE API EXAMPLES -->
+            <div class="code-stack">
+              <div class="code-card">
+                <div class="code-head">
+                  <div class="code-route">
+                    <span class="http-badge patch">PATCH</span>
+                    <span class="route-path">/v1/{entry}:update?allowMissing=true&amp;aspectKeys=...</span>
+                  </div>
+                  <span class="code-caption">UpdateEntry</span>
+                </div>
+                <pre class="api-pre"><code><span class="cc">// Attach typed KPI semantics &amp; golden join to a finance table</span>
+{
+  <span class="ck">"name"</span>: <span class="cs">"projects/acme/locations/us/entryGroups/@bigquery/entries/orders"</span>,
+  <span class="ck">"aspects"</span>: { <span class="ck">"acme.us.finance-kpi"</span>: {
+    <span class="ck">"aspectType"</span>: <span class="cs">"projects/acme/locations/us/aspectTypes/finance-kpi"</span>,
+    <span class="ck">"data"</span>: {
+      <span class="ck">"metric"</span>: <span class="cs">"net_revenue"</span>,
+      <span class="ck">"formula"</span>: <span class="cs">"gross_amt - refunds WHERE status = 'SETTLED'"</span>,
+      <span class="ck">"goldenJoin"</span>: <span class="cs">"orders.acct_id = erp_accounts.id"</span>,
+      <span class="ck">"sloTier"</span>: <span class="cs">"tier-1-verified"</span>
+    } } }
+}</code></pre>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <div class="code-route">
+                    <span class="http-badge post">POST</span>
+                    <span class="route-path">/v1/projects/acme/locations/us/metadataJobs</span>
+                  </div>
+                  <span class="code-caption">CreateMetadataJob</span>
+                </div>
+                <pre class="api-pre"><code><span class="cc">// Async bulk import of ERP, CRM &amp; glossary metadata from GCS</span>
+{
+  <span class="ck">"type"</span>: <span class="cs">"IMPORT"</span>,
+  <span class="ck">"importSpec"</span>: {
+    <span class="ck">"sourceStorageUri"</span>: <span class="cs">"gs://acme-meta-staging/erp-saas-sync.jsonl"</span>,
+    <span class="ck">"entrySyncMode"</span>: <span class="cs">"INCREMENTAL"</span>, <span class="ck">"aspectSyncMode"</span>: <span class="cs">"INCREMENTAL"</span>,
+    <span class="ck">"scope"</span>: {
+      <span class="ck">"entryGroups"</span>: [<span class="cs">"projects/acme/locations/us/entryGroups/enterprise-saas"</span>],
+      <span class="ck">"entryTypes"</span>:  [<span class="cs">"projects/acme/locations/us/entryTypes/erp-entity"</span>],
+      <span class="ck">"aspectTypes"</span>: [<span class="cs">"projects/acme/locations/us/aspectTypes/finance-kpi"</span>]
+    } }
+}</code></pre>
+              </div>
+            </div>
+          </div>
+
+          <footer class="keynote-rail">
+            <div class="rail-item">
+              <span class="rail-kicker">Schema Over Prose</span>
+              <p class="rail-copy">Typed <span class="tok">AspectTypes</span> guarantee deterministic fields that agents parse reliably without brittle prompt parsing.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker green">Incremental Sync</span>
+              <p class="rail-copy"><span class="tok">INCREMENTAL</span> metadata jobs update changed SaaS entries and aspects without wiping curated stewardship.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker purple">GitOps Ready</span>
+              <p class="rail-copy">CI/CD pipelines can publish dbt metrics, Terraform lineage, and SLO posture directly via <span class="tok">UpdateEntry</span>.</p>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Appendix A1 dives into Knowledge Curation APIs. Effective context engineering starts with structured, high-signal metadata rather than dumping raw prose into prompts. Knowledge Catalog optimizes curation through three mechanisms: strongly typed AspectTypes attached via UpdateEntry (ideal for CI/CD and operational state), high-throughput async CreateMetadataJob imports from GCS for external SaaS and ERP estates, and Context Sets that package curated documents and golden SQL templates under steward review.
+        </aside>
+      </section>
+
+      <!-- =========================================================
+           APPENDIX A2: KNOWLEDGE RETRIEVAL APIS
+           ========================================================= -->
+      <section>
+        <div class="slide-frame">
+          <div class="accent-hairline"><span></span><span></span><span></span><span></span></div>
+
+          <header class="slide-head">
+            <div>
+              <div class="eyebrow appendix">Appendix A2 / Knowledge Retrieval APIs</div>
+              <h1 class="slide-title">Progressive, Token-Efficient Context Retrieval</h1>
+              <p class="slide-subtitle">Two-stage discovery and LLM-ready hydration over native REST/gRPC and managed <span class="tok">MCP</span> with zero-leak IAM.</p>
+            </div>
+            <div class="slide-badge appendix">Appendix A2</div>
+          </header>
+
+          <div class="api-grid">
+            <!-- LEFT: CONTEXT ENGINEERING CONCEPTS -->
+            <div class="concept-stack">
+              <article class="concept-card purple">
+                <div class="concept-top">
+                  <span class="concept-label">01 / Progressive Disclosure</span>
+                  <span class="api-chip">SearchEntries / MCP</span>
+                </div>
+                <h2 class="concept-title">Discover Narrowly Before Hydrating Deep Context</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Avoid prompt stuffing and latency bloat. Scoped filters (<span class="tok">system:bigquery AND type:table</span>) return ranked resource handles first, letting agents select only relevant assets.
+                </p>
+              </article>
+
+              <article class="concept-card green">
+                <div class="concept-top">
+                  <span class="concept-label">02 / Token Compression</span>
+                  <span class="api-chip">LookupContext</span>
+                </div>
+                <h2 class="concept-title">Hydrate 6 Context Dimensions in One LLM-Ready Call</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Maximize reasoning per token. Fetches up to <strong>10 resources</strong> in compact <strong>YAML, JSON, or XML</strong> bundling schema, query-log joins, glossary, profiles, data quality, and related assets.
+                </p>
+              </article>
+
+              <article class="concept-card amber">
+                <div class="concept-top">
+                  <span class="concept-label">03 / Permission-Safe Grounding</span>
+                  <span class="api-chip">Post-Filtering + OAuth</span>
+                </div>
+                <h2 class="concept-title">Enforce Caller IAM Without Leaking Asset Existence</h2>
+                <p class="concept-desc">
+                  <strong>Context goal:</strong> Prevent cross-tenant or unauthorized leakage. Both REST and <span class="tok">dataplex.googleapis.com/mcp</span> evaluate caller ADC/OAuth downstream and silently omit unauthorized assets.
+                </p>
+              </article>
+            </div>
+
+            <!-- RIGHT: CONCRETE API EXAMPLES -->
+            <div class="code-stack">
+              <div class="code-card">
+                <div class="code-head">
+                  <div class="code-route">
+                    <span class="http-badge mcp">MCP</span>
+                    <span class="route-path">POST https://dataplex.googleapis.com/mcp</span>
+                  </div>
+                  <span class="code-caption">Stage 1: search_entries</span>
+                </div>
+                <pre class="api-pre"><code><span class="cc">// Stage 1: Narrow discovery via managed remote MCP (JSON-RPC 2.0)</span>
+{
+  <span class="ck">"jsonrpc"</span>: <span class="cs">"2.0"</span>, <span class="ck">"id"</span>: <span class="cn">1</span>,
+  <span class="ck">"method"</span>: <span class="cs">"tools/call"</span>,
+  <span class="ck">"params"</span>: {
+    <span class="ck">"name"</span>: <span class="cs">"search_entries"</span>,
+    <span class="ck">"arguments"</span>: {
+      <span class="ck">"query"</span>: <span class="cs">"system:bigquery AND type:table AND aspect:finance-kpi"</span>,
+      <span class="ck">"pageSize"</span>: <span class="cn">5</span>
+    } }
+}</code></pre>
+              </div>
+
+              <div class="code-card">
+                <div class="code-head">
+                  <div class="code-route">
+                    <span class="http-badge post">POST</span>
+                    <span class="route-path">/v1/projects/acme/locations/us:lookupContext</span>
+                  </div>
+                  <span class="code-caption">Stage 2: LookupContext</span>
+                </div>
+                <pre class="api-pre"><code><span class="cc">// Stage 2: Request compact YAML context bundle (up to 10 resources)</span>
+{
+  <span class="ck">"resources"</span>: [<span class="cs">"projects/acme/locations/us/entryGroups/@bigquery/entries/orders"</span>],
+  <span class="ck">"options"</span>: { <span class="ck">"format"</span>: <span class="cs">"YAML"</span> }
+}
+<span class="cc"># Returned LLM-ready payload (schema + joins + profile + DQ):</span>
+<span class="cy">resource:</span> <span class="cs">bigquery.acme.finance.orders</span>
+<span class="cy">business_context:</span> <span class="cs">"net_revenue = gross_amt - refunds (SETTLED)"</span>
+<span class="cy">inferred_joins:</span> [<span class="cs">"orders.acct_id = erp_accounts.id (94% freq)"</span>]
+<span class="cy">profile_dq:</span> <span class="cs">"null_rate: 0.001 | dq_pass: 99.8% | part: order_date"</span></code></pre>
+              </div>
+            </div>
+          </div>
+
+          <footer class="keynote-rail">
+            <div class="rail-item">
+              <span class="rail-kicker purple">Two-Stage Pattern</span>
+              <p class="rail-copy">Pair <span class="tok">search_entries</span> (narrow filter) with <span class="tok">lookup_context</span> (deep hydration) to minimize tokens and round-trips.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker green">Prompt-Native Output</span>
+              <p class="rail-copy"><span class="tok">YAML</span> output trims structural JSON noise, packing schema, joins, profiles, and DQ checks into minimal tokens.</p>
+            </div>
+            <div class="rail-item">
+              <span class="rail-kicker amber">Zero-Leak Post-Filter</span>
+              <p class="rail-copy">Inaccessible tables return empty rather than permission errors, keeping federated multi-team agents safe by default.</p>
+            </div>
+          </footer>
+        </div>
+
+        <aside class="notes">
+          Appendix A2 covers Knowledge Retrieval APIs. In context engineering, retrieval is about progressive disclosure, token compression, and zero-leak authorization. Knowledge Catalog optimizes this with a two-stage flow over REST/gRPC or its managed remote MCP server at dataplex.googleapis.com/mcp: first, search_entries filters narrowly to find exact resource handles; second, lookupContext fetches up to 10 assets in a single compact YAML, JSON, or XML bundle containing technical schema, inferred query-log joins, glossary definitions, profiles, and data quality results, all post-filtered against the caller's IAM permissions.
+        </aside>
+      </section>
+
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+  <script>
+    Reveal.initialize({
+      width: 1280,
+      height: 720,
+      margin: 0.04,
+      minScale: 0.2,
+      maxScale: 1.5,
+      center: false,
+      hash: true,
+      slideNumber: "c/t",
+      transition: "fade",
+      transitionSpeed: "fast"
+    });
+  </script>
+</body>
+</html>
