@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="en" data-variant="ice">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="light" />
+<link rel="icon" href="data:," />
+<title>Google ADK Tutorial: A Search Assistant in Python (Widescreen)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=Newsreader:ital,opsz,wght@1,6..72,400;1,6..72,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.css">
+<style>
+  /* Azure theme, Ice variant */
+  :root{
+    --bg:#eef6ff; --bg-2:#e0efff; --panel:#ffffff;
+    --ink:#0a2540; --muted:#476582; --faint:#7d9ab5;
+    --accent:#0066ff; --accent-2:#0047b3; --accent-3:#0090ff;
+    --line:rgba(0,71,179,.28); --line-soft:rgba(0,71,179,.14);
+    --code-bg:#0a2540; --on-accent:#ffffff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg)}
+  body{
+    background:
+      linear-gradient(var(--line-soft) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line-soft) 1px, transparent 1px),
+      radial-gradient(1100px 650px at 85% -10%, var(--bg-2), transparent 65%),
+      var(--bg);
+    background-size:72px 72px,72px 72px,auto,auto;
+    padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+  }
+  .frame{position:fixed;inset:14px;border:1px solid var(--line);pointer-events:none;z-index:30}
+  .frame i{position:absolute;width:14px;height:14px;border-color:var(--accent);border-style:solid;border-width:0}
+  .frame i:nth-child(1){top:-1px;left:-1px;border-top-width:2px;border-left-width:2px}
+  .frame i:nth-child(2){top:-1px;right:-1px;border-top-width:2px;border-right-width:2px}
+  .frame i:nth-child(3){bottom:-1px;left:-1px;border-bottom-width:2px;border-left-width:2px}
+  .frame i:nth-child(4){bottom:-1px;right:-1px;border-bottom-width:2px;border-right-width:2px}
+  .brand{position:fixed;top:34px;left:38px;z-index:40;font-family:"IBM Plex Mono",monospace;
+    font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+  .brand b{color:var(--accent);font-weight:500}
+  .hint{position:fixed;bottom:30px;left:38px;z-index:40;font-family:"IBM Plex Mono",monospace;
+    font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--faint)}
+  @media (max-width:640px){.brand,.hint{display:none}}
+
+  .reveal{font-family:"Archivo",system-ui,sans-serif;color:var(--ink);font-size:30px}
+  .reveal .slides{text-align:left}
+  .reveal .slides section{padding:0}
+  .reveal h1,.reveal h2,.reveal h3{font-family:"Archivo",sans-serif;color:var(--ink);
+    text-transform:none;letter-spacing:-.025em;line-height:1.04;margin:0;font-weight:800}
+  .reveal h1{font-size:2.7em}
+  .reveal h2{font-size:1.72em}
+  .reveal h3{font-size:1.02em;letter-spacing:-.01em}
+  .reveal p{line-height:1.5;margin:0}
+  .reveal a{color:var(--accent);text-decoration:none;border-bottom:1px solid var(--line)}
+  .reveal .progress{color:var(--accent);height:3px}
+  .reveal .controls{color:var(--accent)}
+  .reveal .slide-number{background:transparent;color:var(--faint);
+    font-family:"IBM Plex Mono",monospace;font-size:13px;letter-spacing:.15em;right:38px;bottom:26px}
+  .reveal ::selection{background:var(--accent);color:var(--on-accent)}
+  .reveal code{font-family:"IBM Plex Mono",monospace;font-size:.86em;color:var(--accent-2);
+    background:rgba(0,102,255,.08);padding:.06em .32em;border-radius:6px}
+
+  .inner{padding:12px 56px}
+  .kicker{font-family:"IBM Plex Mono",monospace;font-size:15px;letter-spacing:.28em;
+    text-transform:uppercase;color:var(--accent);margin-bottom:24px;display:flex;align-items:center;gap:16px}
+  .kicker::after{content:"";height:1px;width:72px;background:var(--accent);opacity:.6}
+  .lede{font-size:.98em;color:var(--muted);max-width:24em;line-height:1.55;margin-top:22px}
+  .serif{font-family:"Newsreader",serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
+  .accent{color:var(--accent)}
+  .num{font-family:"IBM Plex Mono",monospace;color:var(--accent);font-size:.62em;letter-spacing:.1em}
+
+  /* title */
+  .title-grid{display:grid;grid-template-columns:1.3fr .9fr;gap:44px;align-items:center}
+  .title-word{font-size:3.15em;line-height:.96}
+  .title-word .serif{color:var(--accent-3);font-size:.94em}
+  .title-meta{margin-top:38px;display:flex;border-top:1px solid var(--line)}
+  .title-meta div{padding:16px 26px 0 0;margin-right:26px}
+  .title-meta dt{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);margin-bottom:6px}
+  .title-meta dd{margin:0;font-size:19px;font-weight:600}
+  .arcs{width:100%;height:auto;display:block}
+  .arcs circle,.arcs path{fill:none;stroke:var(--accent);stroke-width:1.2}
+  .arcs .dim{stroke:var(--line)}
+  .arcs .dot{fill:var(--accent);stroke:none}
+  .arcs text{font-family:"IBM Plex Mono",monospace;font-size:13px;fill:var(--muted);letter-spacing:.12em}
+
+  /* flow diagram */
+  .flow{display:flex;align-items:stretch;gap:0;margin-top:46px}
+  .node{flex:1;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:26px 24px}
+  .node .tag{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+  .node h3{margin-top:14px;font-size:1.12em}
+  .node p{color:var(--muted);font-size:.66em;line-height:1.55;margin-top:10px}
+  .node.hot{background:var(--accent-2);border-color:var(--accent-2);color:#eaf4ff}
+  .node.hot h3{color:#fff}.node.hot p{color:#bcd8ff}.node.hot .tag{color:#7dd3fc}
+  .node.hot code{background:rgba(255,255,255,.14);color:#fff}
+  .arrow{align-self:center;padding:0 14px;color:var(--accent);font-size:26px;font-weight:700}
+  .flow-note{margin-top:30px;color:var(--muted);font-size:.78em;line-height:1.6;max-width:34em}
+
+  /* rows */
+  .rows{margin-top:40px;border-top:1px solid var(--line)}
+  .row{display:grid;grid-template-columns:100px 1fr 1.25fr;gap:32px;align-items:baseline;
+    padding:23px 4px;border-bottom:1px solid var(--line)}
+  .row h3{font-size:1.1em}
+  .row p{color:var(--muted);font-size:.76em;line-height:1.55}
+
+  /* code + side */
+  .code-grid{display:grid;grid-template-columns:1.3fr .7fr;gap:52px;align-items:start;margin-top:34px}
+  .code-grid.wide{grid-template-columns:1.45fr .55fr}
+  .code{background:var(--code-bg);border:1px solid var(--line);border-radius:16px;padding:26px 28px;
+    font-family:"IBM Plex Mono",monospace;font-size:16.5px;line-height:1.72;color:#dbeeff;overflow:hidden;white-space:pre}
+  .code.small{font-size:15.5px;line-height:1.66}
+  .code .c{color:#6f97bd}.code .k{color:#7dd3fc}.code .s{color:#a5d6a7}.code .f{color:#93c5fd}
+  .code .file{display:block;color:#6f97bd;font-size:12.5px;letter-spacing:.18em;text-transform:uppercase;
+    border-bottom:1px solid rgba(125,211,252,.25);padding-bottom:12px;margin-bottom:16px}
+  .side-note{color:var(--muted);font-size:.76em;line-height:1.65}
+  .side-note + .side-note{margin-top:18px}
+  .side-note b{color:var(--ink)}
+  .copy-btn{min-height:44px;padding:11px 22px;border-radius:999px;border:0;cursor:pointer;margin-top:24px;
+    background:var(--accent);color:var(--on-accent);font-family:"Archivo",sans-serif;font-weight:700;font-size:15px}
+  .copy-btn:hover{filter:brightness(1.12)}
+  .toast{position:fixed;left:50%;bottom:44px;transform:translate(-50%,16px);z-index:50;opacity:0;pointer-events:none;
+    background:var(--accent);color:var(--on-accent);font-family:"IBM Plex Mono",monospace;font-size:13px;
+    letter-spacing:.12em;text-transform:uppercase;padding:12px 20px;border-radius:999px;transition:all .3s}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  /* columns / checklist */
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:60px;margin-top:38px}
+  .cols p{color:var(--muted);font-size:.78em;line-height:1.65}
+  .cols p + p{margin-top:18px}
+  .checklist{list-style:none;margin:0;padding:0}
+  .checklist li{padding:16px 0 16px 40px;position:relative;border-bottom:1px solid var(--line);font-size:.84em;line-height:1.45}
+  .checklist li:first-child{border-top:1px solid var(--line)}
+  .checklist li::before{content:"";position:absolute;left:2px;top:25px;width:16px;height:9px;
+    border-left:3px solid var(--accent);border-bottom:3px solid var(--accent);transform:rotate(-48deg)}
+  .checklist small{display:block;color:var(--muted);font-size:.84em;margin-top:4px;line-height:1.5}
+
+  /* cards */
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:42px}
+  .card{border:1px solid var(--line);border-radius:16px;padding:26px;background:var(--panel);min-height:250px;display:flex;flex-direction:column}
+  .card .tag{font-family:"IBM Plex Mono",monospace;font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--accent)}
+  .card h3{margin-top:auto;font-size:1.08em;line-height:1.15}
+  .card p{color:var(--muted);font-size:.64em;line-height:1.55;margin-top:10px}
+  .card.dark{background:#0a2540;color:#eaf4ff}.card.dark h3{color:#fff}.card.dark p{color:#a9c6e4}
+  .card.mid{background:#0a4fd6;color:#eaf4ff}.card.mid h3{color:#fff}.card.mid p{color:#c4dcff}.card.mid .tag{color:#a5d8ff}
+
+  /* divider */
+  .divider .big{font-size:3em;line-height:.98}
+  .divider .big .serif{color:var(--accent-3)}
+  .divider .lede{max-width:27em}
+  .toc{margin-top:42px;display:flex;gap:12px;flex-wrap:wrap}
+  .toc span{font-family:"IBM Plex Mono",monospace;font-size:14px;letter-spacing:.08em;color:var(--muted);
+    border:1px solid var(--line);border-radius:999px;padding:11px 18px;background:rgba(255,255,255,.55)}
+  .toc b{color:var(--accent);font-weight:500;margin-right:8px}
+
+  /* table-ish */
+  .spec{margin-top:38px;border-top:1px solid var(--line)}
+  .spec div{display:grid;grid-template-columns:1fr 1.6fr;gap:36px;padding:19px 4px;border-bottom:1px solid var(--line);align-items:baseline}
+  .spec dt{font-family:"IBM Plex Mono",monospace;font-size:.72em;color:var(--accent-2)}
+  .spec dd{margin:0;color:var(--muted);font-size:.76em;line-height:1.55}
+
+  .closing{text-align:center}
+  .closing .kicker{justify-content:center}
+  .closing .kicker::before{content:"";height:1px;width:72px;background:var(--accent);opacity:.6}
+  .closing h2{font-size:2.45em}
+  .closing .lede{margin-left:auto;margin-right:auto}
+  .keys{margin-top:42px;display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+  .keys span{font-family:"IBM Plex Mono",monospace;font-size:14px;letter-spacing:.06em;color:var(--muted);
+    border:1px solid var(--line);border-radius:10px;padding:12px 18px;background:rgba(255,255,255,.55)}
+  .keys b{color:var(--ink);font-weight:500}
+  .sources{list-style:none;margin:38px 0 0;padding:0}
+  .sources li{padding:17px 0;border-bottom:1px solid var(--line);font-size:.78em;line-height:1.5}
+  .sources li:first-child{border-top:1px solid var(--line)}
+  .sources small{display:block;color:var(--muted);font-size:.85em;margin-top:3px}
+
+  .no-reveal aside.notes{display:none}
+  .no-reveal .inner{max-width:1100px;margin:0 auto;padding:56px 24px}
+  @media (max-width:760px){
+    .no-reveal .reveal{font-size:19px}
+    .no-reveal .title-grid,.no-reveal .cols,.no-reveal .code-grid,.no-reveal .cards{grid-template-columns:minmax(0,1fr);gap:32px}
+    .no-reveal .row,.no-reveal .spec div{grid-template-columns:minmax(0,1fr);gap:8px}
+    .no-reveal .flow{flex-direction:column;gap:14px}
+    .no-reveal .arrow{transform:rotate(90deg);align-self:flex-start;padding:0 0 0 24px}
+    .no-reveal .title-word{font-size:2.5em}
+    .no-reveal .code{white-space:pre-wrap;word-break:break-word;font-size:13.5px}
+    .no-reveal .title-meta{flex-wrap:wrap}
+    .no-reveal .arcs{max-width:300px}
+    .no-reveal .divider .big{font-size:2.1em}
+    .no-reveal .closing h2{font-size:1.9em}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="frame" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="brand"><b>Azure Ice</b> / Google ADK tutorial / widescreen</div>
+<div class="hint">Arrows to navigate &middot; Esc for overview &middot; S for notes</div>
+<div class="toast" id="toast" role="status">Code copied</div>
+
+<div class="reveal">
+<div class="slides">
+
+<!-- 1 Title -->
+<section>
+  <div class="inner title-grid">
+    <div>
+      <div class="kicker">Google ADK &middot; Python</div>
+      <h1 class="title-word">An agent that<br><span class="serif">searches,</span><br>summarizes,<br>and remembers</h1>
+      <dl class="title-meta">
+        <div><dt>Level</dt><dd>Basic to intermediate</dd></div>
+        <div><dt>Model</dt><dd>Gemini</dd></div>
+        <div><dt>Style</dt><dd>Graph workflows</dd></div>
+      </dl>
+    </div>
+    <svg class="arcs" viewBox="0 0 420 420" role="img" aria-label="Diagram of three nodes, search, summarize, and remember, connected in a loop">
+      <circle class="dim" cx="210" cy="210" r="190"/>
+      <circle class="dim" cx="210" cy="210" r="132"/>
+      <path d="M210 78 A132 132 0 0 1 324 276"/>
+      <path d="M324 276 A132 132 0 0 1 96 276"/>
+      <path d="M96 276 A132 132 0 0 1 210 78"/>
+      <circle class="dot" cx="210" cy="78" r="9"/>
+      <circle class="dot" cx="324" cy="276" r="9"/>
+      <circle class="dot" cx="96" cy="276" r="9"/>
+      <text x="210" y="52" text-anchor="middle">SEARCH</text>
+      <text x="338" y="312" text-anchor="middle">SUMMARIZE</text>
+      <text x="82" y="312" text-anchor="middle">REMEMBER</text>
+    </svg>
+  </div>
+  <aside class="notes">Goal: by the end you have a working research assistant and you understand the pieces well enough to extend it. We build one agent step by step, then turn it into a graph workflow.</aside>
+</section>
+
+<!-- 2 The build -->
+<section>
+  <div class="inner">
+    <div class="kicker">The build</div>
+    <h2>One running example, <span class="serif accent">grown in layers</span></h2>
+    <div class="flow">
+      <div class="node"><div class="tag">Step 1</div><h3>Search</h3><p>A Gemini agent with the built-in <code>google_search</code> tool answers from the live web, with sources.</p></div>
+      <div class="arrow" aria-hidden="true">&rarr;</div>
+      <div class="node"><div class="tag">Step 2</div><h3>Summarize</h3><p>A second agent turns raw findings into a tight brief. State passes the work between them.</p></div>
+      <div class="arrow" aria-hidden="true">&rarr;</div>
+      <div class="node hot"><div class="tag">Step 3</div><h3>Remember</h3><p>Session state holds the current topic. A memory service recalls past research in new conversations.</p></div>
+    </div>
+    <p class="flow-note">Basics first: one agent, tools, sessions. Then intermediate: multi-agent teams, graph-based workflows, structured output, guardrails, MCP, evaluation, and deployment.</p>
+  </div>
+  <aside class="notes">Everything in the deck serves this one agent. If a feature does not help it search, summarize, or remember, it waits for another day.</aside>
+</section>
+
+<!-- 3 Mental model -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 01</div>
+    <h2>ADK in five nouns</h2>
+    <div class="rows">
+      <div class="row"><span class="num">01</span><h3>Agent</h3><p>An <code>LlmAgent</code>: a model, an instruction, and tools. The unit of reasoning.</p></div>
+      <div class="row"><span class="num">02</span><h3>Tool</h3><p>A Python function, a built-in like search, or an MCP toolset. How the agent acts.</p></div>
+      <div class="row"><span class="num">03</span><h3>Runner</h3><p>Executes the agent, streams events, and owns the services. The engine.</p></div>
+      <div class="row"><span class="num">04</span><h3>Session</h3><p>One conversation: its event history plus a state dictionary. Short-term memory.</p></div>
+      <div class="row"><span class="num">05</span><h3>Event</h3><p>Everything that happens is an event: user message, tool call, reply, state change.</p></div>
+    </div>
+  </div>
+  <aside class="notes">ADK is code-first: agents are Python objects you can version, test, and compose. Keep these five nouns in mind and the rest of the API reads as variations on them.</aside>
+</section>
+
+<!-- 4 Setup -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 02</div>
+    <h2>Setup in <span class="serif accent">two minutes</span></h2>
+    <div class="code-grid">
+      <div class="code"><span class="file">Terminal</span>python -m venv .venv
+source .venv/bin/activate
+pip install google-adk
+
+adk create search_assistant
+<span class="c"># search_assistant/
+#   agent.py     your agent lives here
+#   __init__.py  imports agent
+#   .env         keys and config</span></div>
+      <div>
+        <p class="side-note"><b>Requirements:</b> Python 3.11+ and a Gemini API key from Google AI Studio.</p>
+        <p class="side-note">In <code>.env</code>, point ADK at the Gemini API rather than Vertex AI:</p>
+        <div class="code small" style="margin-top:16px">GOOGLE_GENAI_USE_VERTEXAI=FALSE
+GOOGLE_API_KEY=your-key-here</div>
+        <p class="side-note" style="margin-top:18px">The folder name is the agent's identity. ADK discovers agents by folder, each exposing a <code>root_agent</code>.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">adk create scaffolds the smallest runnable project. Everything we add goes into agent.py until the final slide, where we split it up.</aside>
+</section>
+
+<!-- 5 First agent -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 03</div>
+    <h2>Your first agent is <span class="serif accent">seven lines</span></h2>
+    <div class="code-grid">
+      <div class="code"><span class="file">search_assistant/agent.py</span><span class="k">from</span> google.adk.agents <span class="k">import</span> LlmAgent
+
+root_agent = LlmAgent(
+    name=<span class="s">"search_assistant"</span>,
+    model=<span class="s">"gemini-flash-latest"</span>,
+    description=<span class="s">"Researches topics on the web."</span>,
+    instruction=<span class="s">"""You are a research assistant.
+    Answer clearly and cite your sources."""</span>,
+)</div>
+      <div>
+        <p class="side-note"><b>name</b> must be a valid Python identifier. Other agents will refer to it by this name.</p>
+        <p class="side-note"><b>description</b> is for other agents deciding whether to delegate. <b>instruction</b> is the system prompt for this agent.</p>
+        <p class="side-note"><code>Agent</code> is an alias for <code>LlmAgent</code>; you will see both in the wild.</p>
+        <button class="copy-btn" type="button" data-copy="from google.adk.agents import LlmAgent
+
+root_agent = LlmAgent(
+    name=&quot;search_assistant&quot;,
+    model=&quot;gemini-flash-latest&quot;,
+    description=&quot;Researches topics on the web.&quot;,
+    instruction=&quot;&quot;&quot;You are a research assistant.
+    Answer clearly and cite your sources.&quot;&quot;&quot;,
+)">Copy code</button>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Right now it only knows what the model knows. It will answer confidently about last week anyway, which is exactly the problem tools solve.</aside>
+</section>
+
+<!-- 6 Run it -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 04</div>
+    <h2>Run it, then <span class="serif accent">read the events</span></h2>
+    <div class="cols">
+      <div>
+        <div class="code"><span class="file">Terminal</span>adk web        <span class="c"># dev UI in the browser</span>
+adk run search_assistant   <span class="c"># terminal chat</span></div>
+        <p style="margin-top:24px">The web UI is your microscope: every tool call, state change, and model response appears as an event you can inspect. It is for development, not production.</p>
+      </div>
+      <ul class="checklist">
+        <li>Ask something recent<small>"What shipped in ADK 2.0?" Watch it answer from memory, possibly wrong.</small></li>
+        <li>Open the Events tab<small>One user event in, one model event out. No tool calls yet.</small></li>
+        <li>Check the State tab<small>Empty. Nothing is being remembered between turns.</small></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Build the habit early: when the agent misbehaves, read its events before touching the prompt. Most bugs are visible there.</aside>
+</section>
+
+<!-- 7 Search tool -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 05</div>
+    <h2>Give it the web: <span class="serif accent">google_search</span></h2>
+    <div class="code-grid">
+      <div class="code"><span class="file">agent.py</span><span class="k">from</span> google.adk.agents <span class="k">import</span> LlmAgent
+<span class="k">from</span> google.adk.tools <span class="k">import</span> google_search
+
+root_agent = LlmAgent(
+    name=<span class="s">"search_assistant"</span>,
+    model=<span class="s">"gemini-flash-latest"</span>,
+    instruction=<span class="s">"""Research the user's topic with
+    Google Search. Cite the URLs you used."""</span>,
+    tools=[google_search],
+)</div>
+      <div>
+        <p class="side-note">Built-in tools need no implementation. The model decides when to search, runs the query, and grounds its answer in the results.</p>
+        <p class="side-note">Ask the same question again and compare: now there is a tool-call event, and the answer carries citations.</p>
+        <p class="side-note"><b>Prompt tip:</b> "cite your sources" only works because search returns URLs. Ask for what the tool actually provides.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">This is step one of the build done. The agent searches. Next we teach it to keep notes, which needs a tool of our own.</aside>
+</section>
+
+<!-- 8 Custom tool -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 06</div>
+    <h2>A tool is just <span class="serif accent">a typed function</span></h2>
+    <div class="code-grid wide">
+      <div class="code small"><span class="file">agent.py</span><span class="k">from</span> google.adk.tools <span class="k">import</span> ToolContext
+
+<span class="k">def</span> <span class="f">save_finding</span>(topic: str, finding: str,
+                 tool_context: ToolContext) -&gt; dict:
+    <span class="s">"""Save a research finding for later.
+
+    Args:
+        topic: The subject being researched.
+        finding: One factual finding, with its source.
+    """</span>
+    notes = tool_context.state.get(<span class="s">"findings"</span>, [])
+    notes.append({<span class="s">"topic"</span>: topic, <span class="s">"finding"</span>: finding})
+    tool_context.state[<span class="s">"findings"</span>] = notes
+    <span class="k">return</span> {<span class="s">"status"</span>: <span class="s">"saved"</span>, <span class="s">"count"</span>: len(notes)}
+
+<span class="c"># then: tools=[google_search, save_finding]</span></div>
+      <div>
+        <p class="side-note">ADK builds the tool schema from your <b>type hints and docstring</b>. The docstring is prompt engineering, not documentation.</p>
+        <p class="side-note"><code>ToolContext</code> is injected by ADK and hidden from the model. It is your handle on state, artifacts, and auth.</p>
+        <p class="side-note">Return a <code>dict</code>. The model reads it and decides what to do next.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Vague docstrings produce vague tool calls. Name parameters the way you want the model to think about them, and say when the tool should be used.</aside>
+</section>
+
+<!-- 9 Sessions and state -->
+<section>
+  <div class="inner">
+    <div class="kicker">Basics &middot; 07</div>
+    <h2>Sessions hold state, <span class="serif accent">state holds facts</span></h2>
+    <div class="code-grid">
+      <div class="code small"><span class="file">agent.py</span>summarizer = LlmAgent(
+    name=<span class="s">"summarizer"</span>,
+    model=<span class="s">"gemini-flash-latest"</span>,
+    instruction=<span class="s">"""Write a brief from these findings:
+    {findings?}"""</span>,
+    output_key=<span class="s">"brief"</span>,  <span class="c"># saves reply to state</span>
+)</div>
+      <div>
+        <p class="side-note"><code>output_key</code> writes the agent's final reply into <code>session.state</code> automatically.</p>
+        <p class="side-note"><code>{findings?}</code> in an instruction injects state at run time. The <code>?</code> makes it optional instead of an error.</p>
+        <p class="side-note">Prefixes scope a key: <code>user:</code> follows the user, <code>app:</code> is shared, <code>temp:</code> dies with the turn.</p>
+      </div>
+    </div>
+    <p class="flow-note">State is the whiteboard every agent in a session can read and write. It is how work passes between agents without stuffing everything into prompts.</p>
+  </div>
+  <aside class="notes">Two ways data moves: conversation history, which the model reads, and state, which your code controls. Prefer state for anything structured.</aside>
+</section>
+
+<!-- 10 Divider intermediate -->
+<section class="divider">
+  <div class="inner">
+    <div class="kicker">Part two</div>
+    <h2 class="big">Intermediate:<br><span class="serif">teams, graphs,</span><br>and guardrails</h2>
+    <p class="lede">One agent can search. Now we split the work across specialists, make the flow explicit as a graph, and add the controls that keep it reliable.</p>
+    <div class="toc">
+      <span><b>08</b>Multi-agent</span><span><b>09</b>Graph workflows</span><span><b>10</b>Structured output</span>
+      <span><b>11</b>Callbacks</span><span><b>12</b>Memory</span><span><b>13</b>MCP</span><span><b>14</b>Eval + deploy</span>
+    </div>
+  </div>
+  <aside class="notes">The jump from basic to intermediate is mostly about control: who decides what happens next, the model or your code.</aside>
+</section>
+
+<!-- 11 Multi-agent -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 08</div>
+    <h2>Split the job: <span class="serif accent">a small team</span></h2>
+    <div class="code-grid">
+      <div class="code small"><span class="file">agent.py</span>searcher = LlmAgent(
+    name=<span class="s">"searcher"</span>, model=<span class="s">"gemini-flash-latest"</span>,
+    description=<span class="s">"Searches the web for facts."</span>,
+    instruction=<span class="s">"Search, then save each finding."</span>,
+    tools=[google_search, save_finding],
+)
+summarizer = LlmAgent(
+    name=<span class="s">"summarizer"</span>, model=<span class="s">"gemini-flash-latest"</span>,
+    description=<span class="s">"Writes briefs from findings."</span>,
+    instruction=<span class="s">"Brief from {findings?}. Cite sources."</span>,
+    output_key=<span class="s">"brief"</span>,
+)
+root_agent = LlmAgent(
+    name=<span class="s">"coordinator"</span>, model=<span class="s">"gemini-flash-latest"</span>,
+    instruction=<span class="s">"Delegate search, then summarizing."</span>,
+    sub_agents=[searcher, summarizer],
+)</div>
+      <div>
+        <p class="side-note">With <code>sub_agents</code>, the coordinator <b>delegates</b>: control transfers to a specialist, which talks to the user directly.</p>
+        <p class="side-note">Descriptions are the routing table. Write them for the coordinator, not for humans.</p>
+        <p class="side-note">Alternative: <code>AgentTool</code> wraps an agent as a tool, so the coordinator keeps control and just calls it.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Delegation is flexible but the model chooses the path, so paths vary. When the order must be search, then summarize, every time, that is a graph.</aside>
+</section>
+
+<!-- 12 Why graphs -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 09</div>
+    <h2>Graph workflows: <span class="serif accent">code decides the path</span></h2>
+    <div class="cards">
+      <div class="card"><div class="tag">Prompt orchestration</div><h3>The model improvises</h3><p>"First search, then summarize" in an instruction. Flexible, but the order is a suggestion and failures are hard to reproduce.</p></div>
+      <div class="card mid"><div class="tag">ADK 2.x Workflow</div><h3>You declare the graph</h3><p>Nodes are agents, functions, or tools. Edges say what runs next, including branches and parallel fan-out.</p></div>
+      <div class="card dark"><div class="tag">What it replaces</div><h3>Sequential, Parallel, Loop</h3><p>The older workflow agents are deprecated in 2.x. One graph expresses all three patterns, plus routing.</p></div>
+    </div>
+    <p class="flow-note">Rule of thumb: use the model where judgment is needed, plain Python where it is not, and a graph to wire the two together.</p>
+  </div>
+  <aside class="notes">This is the centerpiece of ADK 2.x. Our pipeline has a fixed shape, so it belongs in a graph, with the model inside the nodes that need reasoning.</aside>
+</section>
+<!-- 13 Workflow code -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 09</div>
+    <h2>The pipeline <span class="serif accent">as a graph</span></h2>
+    <div class="code-grid">
+      <div class="code small"><span class="file">agent.py</span><span class="k">from</span> google.adk <span class="k">import</span> Workflow
+<span class="k">from</span> google.adk.workflow <span class="k">import</span> START
+
+<span class="k">def</span> <span class="f">remember</span>(node_input: str) -&gt; str:
+    <span class="c"># plain Python node: no model needed</span>
+    <span class="k">return</span> node_input + <span class="s">"\n\nSaved to your research log."</span>
+
+root_agent = Workflow(
+    name=<span class="s">"research_pipeline"</span>,
+    edges=[(START, searcher, summarizer, remember)],
+)</div>
+      <div>
+        <p class="side-note">A tuple in <code>edges</code> is a chain: each node's output feeds the next node's input.</p>
+        <p class="side-note">Agents inside a workflow run in <b>task or single-turn mode</b>, set with <code>mode="single_turn"</code>. They do one job and hand off.</p>
+        <p class="side-note">A bare function is already a node. ADK wraps it for you.</p>
+        <button class="copy-btn" type="button" data-copy="from google.adk import Workflow
+from google.adk.workflow import START
+
+def remember(node_input: str) -> str:
+    return node_input + &quot;\n\nSaved to your research log.&quot;
+
+root_agent = Workflow(
+    name=&quot;research_pipeline&quot;,
+    edges=[(START, searcher, summarizer, remember)],
+)">Copy code</button>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">START is imported from google.adk.workflow, not google.adk. That import catches everyone once. The workflow itself is the root_agent, so adk web runs it unchanged.</aside>
+</section>
+
+<!-- 14 Edge syntax -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 09</div>
+    <h2>Four shapes <span class="serif accent">cover most graphs</span></h2>
+    <dl class="spec">
+      <div><dt>(START, a, b, c)</dt><dd><b>Chain.</b> Sequential steps, output to input. Our search, summarize, remember pipeline.</dd></div>
+      <div><dt>(START, (a, b, c), join)</dt><dd><b>Fan-out.</b> Search three angles in parallel, then join the results in one node.</dd></div>
+      <div><dt>(route, {"search": s, "recall": r})</dt><dd><b>Routing.</b> A function returns a key, the dict picks the next node. New topic or follow-up?</dd></div>
+      <div><dt>Workflow inside Workflow</dt><dd><b>Nesting.</b> A workflow is itself a node, so a research subgraph can sit inside a bigger graph.</dd></div>
+    </dl>
+    <p class="flow-note">Try the fan-out: one searcher per angle (news, docs, discussion), one summarizer joining them. Parallelism you can see in the event stream.</p>
+  </div>
+  <aside class="notes">Routing is where graphs earn their keep. The classifier node can be a small model call with structured output, which is the next slide.</aside>
+</section>
+
+<!-- 15 Structured output -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 10</div>
+    <h2>Structured output: <span class="serif accent">no parsing prose</span></h2>
+    <div class="code-grid">
+      <div class="code small"><span class="file">agent.py</span><span class="k">from</span> typing <span class="k">import</span> Literal
+<span class="k">from</span> pydantic <span class="k">import</span> BaseModel
+
+<span class="k">class</span> <span class="f">Route</span>(BaseModel):
+    route: Literal[<span class="s">"search"</span>, <span class="s">"recall"</span>]
+    topic: str
+
+classifier = LlmAgent(
+    name=<span class="s">"classifier"</span>, model=<span class="s">"gemini-flash-latest"</span>,
+    instruction=<span class="s">"Classify the request."</span>,
+    output_schema=Route, mode=<span class="s">"single_turn"</span>,
+)
+
+<span class="k">def</span> <span class="f">route</span>(decision: Route) -&gt; str:
+    <span class="k">return</span> decision.route</div>
+      <div>
+        <p class="side-note">With <code>output_schema</code>, the next node receives a validated <code>Route</code> object, not a string you regex.</p>
+        <p class="side-note">Use schemas anywhere a downstream node, or your own code, consumes the output: briefs, findings, decisions.</p>
+        <p class="side-note">In ADK 2.x, tools and <code>output_schema</code> can be combined on one agent.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">The routing dict from the last slide now has a type-safe source. If the model returns something invalid, ADK validates before your code sees it.</aside>
+</section>
+
+<!-- 16 Callbacks -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 11</div>
+    <h2>Callbacks: <span class="serif accent">guardrails in code</span></h2>
+    <div class="code-grid wide">
+      <div class="code small"><span class="file">agent.py</span><span class="k">def</span> <span class="f">limit_searches</span>(tool, args, tool_context):
+    <span class="s">"""Cap searches per session at 5."""</span>
+    <span class="k">if</span> tool.name != <span class="s">"google_search"</span>:
+        <span class="k">return</span> <span class="k">None</span>          <span class="c"># allow</span>
+    used = tool_context.state.get(<span class="s">"searches"</span>, 0)
+    <span class="k">if</span> used &gt;= 5:
+        <span class="k">return</span> {<span class="s">"error"</span>: <span class="s">"Search budget used up. "
+                         "Summarize what you have."</span>}
+    tool_context.state[<span class="s">"searches"</span>] = used + 1
+    <span class="k">return</span> <span class="k">None</span>
+
+<span class="c"># searcher = LlmAgent(..., 
+#     before_tool_callback=limit_searches)</span></div>
+      <div>
+        <p class="side-note">The contract: return <code>None</code> to proceed, return a value to <b>replace or block</b> the operation.</p>
+        <p class="side-note">Six hooks: before/after <b>agent</b>, <b>model</b>, and <b>tool</b>. Budget caps, input screening, output redaction, logging.</p>
+        <p class="side-note">Parameter names matter. ADK injects <code>tool</code>, <code>args</code>, <code>tool_context</code> by keyword.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Prompts ask nicely; callbacks enforce. Anything with a cost, a permission, or a policy belongs in a callback, not an instruction.</aside>
+</section>
+
+<!-- 17 Memory -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 12</div>
+    <h2>Memory across <span class="serif accent">conversations</span></h2>
+    <div class="code-grid">
+      <div class="code small"><span class="file">runner setup</span><span class="k">from</span> google.adk.runners <span class="k">import</span> Runner
+<span class="k">from</span> google.adk.sessions <span class="k">import</span> InMemorySessionService
+<span class="k">from</span> google.adk.memory <span class="k">import</span> InMemoryMemoryService
+<span class="k">from</span> google.adk.tools <span class="k">import</span> load_memory
+
+<span class="c"># agent gets tools=[..., load_memory]</span>
+runner = Runner(
+    agent=root_agent, app_name=<span class="s">"search_assistant"</span>,
+    session_service=InMemorySessionService(),
+    memory_service=InMemoryMemoryService(),
+)
+
+<span class="c"># after a session ends, ingest it:</span>
+<span class="k">await</span> memory_service.add_session_to_memory(session)</div>
+      <div>
+        <p class="side-note"><b>Session</b> is one conversation. <b>Memory</b> is the searchable archive across all of them.</p>
+        <p class="side-note">Wiring the service is not enough: you <b>ingest</b> sessions explicitly, and the agent <b>retrieves</b> via <code>load_memory</code>.</p>
+        <p class="side-note"><code>preload_memory</code> instead loads relevant memories automatically before every turn.</p>
+        <p class="side-note">For production, swap in Vertex AI Memory Bank for managed, semantic recall.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">This completes step three: remembers. Test it by researching a topic, ending the session, starting a new one, and asking what you found last time.</aside>
+</section>
+
+<!-- 18 MCP -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 13</div>
+    <h2>Borrow tools <span class="serif accent">through MCP</span></h2>
+    <div class="code-grid wide">
+      <div class="code small"><span class="file">agent.py &middot; pip install "google-adk[mcp]"</span><span class="k">from</span> google.adk.tools.mcp_tool <span class="k">import</span> McpToolset
+<span class="k">from</span> google.adk.tools.mcp_tool.mcp_session_manager \
+    <span class="k">import</span> StdioConnectionParams
+<span class="k">from</span> mcp <span class="k">import</span> StdioServerParameters
+
+notes = McpToolset(
+    connection_params=StdioConnectionParams(
+        server_params=StdioServerParameters(
+            command=<span class="s">"npx"</span>,
+            args=[<span class="s">"-y"</span>,
+                  <span class="s">"@modelcontextprotocol/server-filesystem"</span>,
+                  <span class="s">"./research_notes"</span>],
+        ),
+    ),
+    tool_filter=[<span class="s">"list_directory"</span>, <span class="s">"read_file"</span>],
+)
+<span class="c"># tools=[google_search, save_finding, notes]</span></div>
+      <div>
+        <p class="side-note">MCP is the open standard for tool servers. <code>McpToolset</code> discovers a server's tools and offers them to your agent.</p>
+        <p class="side-note">Now the assistant can read your saved research notes from disk, not just the web.</p>
+        <p class="side-note"><code>tool_filter</code> keeps the tool list small. Fewer, sharper tools beat a giant catalog.</p>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">Local servers run over stdio; remote ones over HTTP or SSE. Same McpToolset, different connection params.</aside>
+</section>
+
+<!-- 19 Eval -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 14</div>
+    <h2>Evaluate before <span class="serif accent">you ship</span></h2>
+    <div class="cols">
+      <div>
+        <div class="code"><span class="file">Terminal</span>adk eval search_assistant \
+    tests/research.evalset.json</div>
+        <p style="margin-top:24px">Capture good sessions in the web UI, save them as an eval set, and re-run them after every prompt or model change.</p>
+      </div>
+      <ul class="checklist">
+        <li>Trajectory<small>Did it search before summarizing? Were the right tools called, in a sane order?</small></li>
+        <li>Final response<small>Does the brief match the reference closely enough, citations included?</small></li>
+        <li>Regression habit<small>A prompt edit that breaks routing should fail a test, not surprise a user.</small></li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes">Agents are probabilistic, so evaluate behavior, not exact strings. Five honest eval cases beat fifty synthetic ones.</aside>
+</section>
+
+<!-- 20 Deploy -->
+<section>
+  <div class="inner">
+    <div class="kicker">Intermediate &middot; 14</div>
+    <h2>Deploy: <span class="serif accent">same agent, real runtime</span></h2>
+    <div class="cards">
+      <div class="card"><div class="tag">Local</div><h3>adk web / adk run</h3><p>Development only. In-memory sessions vanish on restart, which is fine while iterating.</p></div>
+      <div class="card mid"><div class="tag">Cloud Run</div><h3>adk deploy cloud_run</h3><p>Containerized and serverless. Add <code>--with_ui</code> while testing, drop it for production.</p></div>
+      <div class="card dark"><div class="tag">Managed</div><h3>Agent Runtime</h3><p>Google's managed agent platform, with persistent sessions and Memory Bank alongside.</p></div>
+    </div>
+    <p class="flow-note">The production checklist is mostly swapping services: persistent session store, managed memory, secrets out of <code>.env</code>, and evals in CI. The agent code barely changes.</p>
+  </div>
+  <aside class="notes">Deployment is a service-swap exercise because ADK separates agent logic from session, memory, and artifact services from the start.</aside>
+</section>
+
+<!-- 21 Recap -->
+<section>
+  <div class="inner">
+    <div class="kicker">Recap</div>
+    <h2>What you can <span class="serif accent">now build</span></h2>
+    <div class="rows">
+      <div class="row"><span class="num">01</span><h3>Search</h3><p>An <code>LlmAgent</code> with <code>google_search</code> and your own typed function tools.</p></div>
+      <div class="row"><span class="num">02</span><h3>Summarize</h3><p>Specialists sharing state, wired into a graph workflow with routing and fan-out.</p></div>
+      <div class="row"><span class="num">03</span><h3>Remember</h3><p>Session state for now, a memory service for later, MCP for your own files.</p></div>
+      <div class="row"><span class="num">04</span><h3>Trust it</h3><p>Structured output, callback guardrails, eval sets, and a deploy path.</p></div>
+    </div>
+  </div>
+  <aside class="notes">Good next exercises: fan-out search across three angles, a recall route in the graph, and an eval case for each.</aside>
+</section>
+
+<!-- 22 Closing -->
+<section class="closing">
+  <div class="inner">
+    <div class="kicker">Your turn</div>
+    <h2>Build the fan-out.<br><span class="serif accent">Then break it, on purpose.</span></h2>
+    <p class="lede">Three parallel searchers, one summarizer, a memory that survives restarts. When it misbehaves, read the events first.</p>
+    <div class="keys">
+      <span><b>adk web</b> to run</span>
+      <span><b>Esc</b> overview</span>
+      <span><b>S</b> speaker notes</span>
+      <span><b>F</b> fullscreen</span>
+    </div>
+  </div>
+  <aside class="notes">End here, or flip to sources if someone asks where to read next.</aside>
+</section>
+
+<!-- 23 Sources -->
+<section>
+  <div class="inner">
+    <div class="kicker">Sources</div>
+    <h2>Read next</h2>
+    <ul class="sources">
+      <li><a href="https://adk.dev/">ADK documentation</a><small>Guides for agents, tools, sessions, graph workflows, evaluation, and deployment.</small></li>
+      <li><a href="https://github.com/google/adk-python">google/adk-python on GitHub</a><small>Source, samples, and release notes for ADK 2.x.</small></li>
+      <li><a href="https://adk.dev/tools-custom/mcp-tools/">MCP tools in ADK</a><small>McpToolset patterns for local and remote MCP servers.</small></li>
+      <li><a href="https://codelabs.developers.google.com/codelabs/agent-memory/instructions">Building stateful agents with ADK</a><small>Google codelab on sessions, state, and long-term memory.</small></li>
+    </ul>
+  </div>
+  <aside class="notes">Code in this deck targets ADK Python 2.x with Gemini. Check the docs for the current model names before pinning one in production.</aside>
+</section>
+
+</div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/dist/reveal.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/reveal.js@5.1.0/plugin/notes/notes.js"></script>
+<script>
+  if (window.Reveal) {
+    Reveal.initialize({
+      width: 1600, height: 900, margin: 0.025,
+      hash: true, slideNumber: 'c/t', progress: true,
+      controls: true, transition: 'slide', backgroundTransition: 'fade',
+      plugins: window.RevealNotes ? [RevealNotes] : []
+    });
+  } else {
+    document.body.classList.add('no-reveal');
+  }
+
+  var toast = document.getElementById('toast');
+  var toastTimer = null;
+  document.querySelectorAll('[data-copy]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var text = btn.getAttribute('data-copy');
+      function done() {
+        toast.textContent = 'Code copied';
+        toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toast.classList.remove('show'); }, 2200);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+        done();
+      }
+    });
+  });
+</script>
+</body>
+</html>
